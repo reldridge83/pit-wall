@@ -10,10 +10,10 @@
 <header class="topbar">
  <a class="brand" href="#" aria-label="Pit Wall home"><span class="brand-mark"><i></i><i></i><i></i></span><span>PIT<span class="accent">WALL</span><small> RACE DASHBOARD</small></span></a>
  <nav aria-label="Display mode"><button data-mode="race" class="mode active">Race replay</button><button data-mode="qual" class="mode">Qualifying</button><button data-mode="season" class="mode">Season</button></nav>
- <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
+ <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.0.0 · No live connection</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.1.0 · No live connection</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
@@ -24,10 +24,25 @@
  <label>Replay display delay <span id="delayValue"></span><input id="delay" type="range" min="0" max="120" step="5"><small>Offsets the displayed timing relative to replay playback. Also intended for future live broadcasts.</small></label>
  <label class="check-label"><input type="checkbox" id="keepAwake"> Keep screen awake while open <small>Where supported by your browser.</small></label>
  <label class="check-label"><input type="checkbox" id="autoScroll"> Rotate season screens automatically</label>
- <div class="notice"><strong>Live timing is not connected.</strong> v1.0 includes actual recorded 2025 Silverstone race and qualifying data and a dated 2027 calendar / 2026 standings snapshot. No subscription or API key needed for replay.</div>
+ <section class="settings-group">
+  <h3>Dedicated display</h3>
+  <label>Display leaderboard rows<select id="displayRows"><option value="5">Top 5 (largest)</option><option value="8">Top 8</option><option value="10">Top 10</option></select></label>
+  <label class="check-label"><input type="checkbox" id="displayAuto"> Automatically rotate display screens</label>
+  <label>Rotate every<select id="displaySeconds"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+  <label class="check-label"><input type="checkbox" id="raceAlerts"> Show race flag and position alerts during playback</label>
+ </section>
+ <section class="settings-group">
+  <h3>Night dimming</h3>
+  <label class="check-label"><input type="checkbox" id="nightDimming"> Dim automatically at night</label>
+  <div class="night-times"><label>Start<input type="time" id="nightStart"></label><label>End<input type="time" id="nightEnd"></label></div>
+  <label>Night brightness <span id="nightValue"></span><input id="nightBrightness" type="range" min="15" max="100" step="5"><small>Uses the device's local clock and dims the app, not hardware backlighting. Equal start and end times disable scheduling.</small></label>
+  <small id="brightnessStatus"></small>
+ </section>
+ <div class="notice"><strong>Live timing is not connected.</strong> v1.1 includes actual recorded 2025 Silverstone race and qualifying data and a dated 2027 calendar / 2026 standings snapshot. No subscription or API key needed for replay.</div>
  <div class="dialog-actions"><button id="resetSettings" class="secondary" type="button">Reset settings</button><button value="close" class="primary">Done</button></div>
 </form>
 </dialog>
+<div id="raceAlert" class="race-alert" role="status" aria-live="polite" hidden></div>
 <div id="dim"></div>
 <script type="module" src="app.js"></script>
 </body></html>

@@ -1,6 +1,27 @@
-# Pit Wall v1.0.0
+# Pit Wall v1.1.0
 
 A personal, independent Formula 1 race dashboard with real historical data. No account, back end, login, subscription, or build process is required for this version.
+
+
+## Upgrade from v1.0 (existing Vercel deployment)
+You do not need to create a new repository or redeploy manually. In the existing Pit Wall GitHub repository, upload and replace **only these five root files**:
+- index.html
+- app.js
+- styles.css
+- sw.js
+- README.md
+
+Keep the existing data/ and icons/ folders in place. Their contents are unchanged. Commit the files; Vercel should build the new version automatically. Refresh with Ctrl+F5 on PC. On iPad refresh Safari or fully close and reopen the home-screen app; the service worker cache has a new version. The app footer in dashboard mode reports v1.1.0. A full source archive is included for fresh deployments.
+
+## What's new in v1.1
+- **Display** button toggles a glanceable dedicated-screen view without losing playback position. Return via **Dashboard**.
+- Race replay and qualifying: large leaderboard (5, 8 or 10 rows), favourite-team view, and race-control messages. Season: countdown, drivers and constructors standings, and latest completed race.
+- Use previous/next chevrons to manually change screens or the Auto/Manual button to switch rotation on/off. Rotation is on by default, every 15 seconds, with 10/15/20/30/60 second choices in Settings. Rotation pauses while settings is open.
+- Flag / safety-car notices and selected recorded position changes appear briefly during forward playback (not when seeking). The full-track status badge is separate from sector-yellow messages; position changes are not labelled overtakes.
+- Configurable automatic night dimming defaults to 22:00–07:00, 35% screen brightness using the device's local clock. Effective brightness cannot exceed the manual setting. It is an in-app dimmer, not a hardware brightness controller. It can be switched off.
+- Existing favourite team, replay delay, speed and dashboard settings still work. Dedicated display settings and last mode are remembered locally. For permanent display use Keep screen awake where supported, ideally with the PWA installed.
+- All race and season data remain historical/snapshots. Live timing is not connected.
+
 
 ## Deploy (Vercel)
 1. Extract the ZIP.
@@ -35,4 +56,4 @@ The included data files are compact, transformed JSON based on OpenF1 responses.
 Data source: OpenF1 independent community project (https://openf1.org/docs/). Pit Wall is an independent, non-commercial personal fan project, not endorsed by Formula 1, FIA, or any team.
 
 ## Testing
-Run `node tests/replay-test.cjs` for dependency-free data and render-logic smoke checks. It verifies Silverstone race replay and final winner, Q3 and final pole, favourite-team / leaderboard settings, calendar and standings views. The browser binary was unavailable in the build environment, so physical iPad/Safari layout, installation and offline service-worker behavior still need an on-device check.
+Run `node tests/replay-test.cjs` for dependency-free data and render-logic smoke checks. It verifies Silverstone race replay and final winner, Q3 and final pole, favourite-team / leaderboard settings, calendar and standings views. v1.1 adds automated dedicated-display, rotation, alert and night-dimming regression tests. The browser binary was unavailable in the build environment, so visual fit on actual iPad/Safari and compact displays, and the updated offline installation, still need an on-device check.
