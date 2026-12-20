@@ -1,4 +1,4 @@
-# Pit Wall v1.1.0
+# Pit Wall v1.1.1
 
 A personal, independent Formula 1 race dashboard with real historical data. No account, back end, login, subscription, or build process is required for this version.
 
@@ -11,7 +11,10 @@ You do not need to create a new repository or redeploy manually. In the existing
 - sw.js
 - README.md
 
-Keep the existing data/ and icons/ folders in place. Their contents are unchanged. Commit the files; Vercel should build the new version automatically. Refresh with Ctrl+F5 on PC. On iPad refresh Safari or fully close and reopen the home-screen app; the service worker cache has a new version. The app footer in dashboard mode reports v1.1.0. A full source archive is included for fresh deployments.
+Keep the existing data/ and icons/ folders in place. Their contents are unchanged. Commit the files; Vercel should build the new version automatically. Refresh with Ctrl+F5 on PC. On iPad refresh Safari or fully close and reopen the home-screen app; the service worker cache has a new version. The app footer in dashboard mode reports v1.1.1. A full source archive is included for fresh deployments.
+
+## What's new in v1.1.1
+- Persistent whole-screen amber/yellow tint during safety car, virtual safety car or whole-track yellow; red during a red flag; neutral during green, chequered and season/off-session screens. Uses the replay's current recorded track status (including when paused or seeking), not just a temporary alert. Sector-only yellow flags remain temporary alerts. Both dashboard and dedicated display modes use the theme.
 
 ## What's new in v1.1
 - **Display** button toggles a glanceable dedicated-screen view without losing playback position. Return via **Dashboard**.

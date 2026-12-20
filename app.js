@@ -17,6 +17,10 @@ const tire=(s,lap)=>{if(!s)return '<span class="muted">—</span>';const [letter
 const teamLine=d=>'<span class="team-line" style="--team:'+teamColor(d.color)+'"></span>';
 const driverCell=d=>'<div class="driver">'+teamLine(d)+'<span class="code" style="--team:'+teamColor(d.color)+'">'+esc(d.code)+'</span><span class="team-name">'+esc(d.team)+'</span></div>';
 const fmtFlag={GREEN:['GREEN FLAG','green'],YELLOW:['YELLOW FLAG','yellow'],RED:['RED FLAG','red'],SC:['SAFETY CAR','sc'],VSC:['VIRTUAL SC','sc'],CHEQUERED:['CHEQUERED','chequered']};
+/* Persistent whole-track status theme. Sector-only yellow messages remain separate alerts. */
+function trackAppearance(status,finished=false){return finished?'neutral':status==='RED'?'red':['SC','VSC','YELLOW'].includes(status)?'amber':'neutral'}
+function setTrackAppearance(status,finished=false){const next=trackAppearance(status,finished);if(document.body.dataset.trackState!==next)document.body.dataset.trackState=next}
+
 const isFav=d=>settings.team!=='none'&&d.team===settings.team;
 async function getData(kind){if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');return data[kind]=await r.json()}
 function persistSettings(){try{localStorage.setItem('pitwall-v1-settings',JSON.stringify(settings))}catch{}}
@@ -84,7 +88,7 @@ function renderReplay(){
  if(!data[mode]||!$('board'))return;
  const d=data[mode],r=run[mode],qual=mode==='qual',t=Math.max(0,Math.min(d.duration,r.t-settings.delay)),f=last(d.status,t)?.[1]||'GREEN';
  const {rows,lap,fastest,phase,final}=qual?qualRows(d,t):raceRows(d,t);
- const flag=fmtFlag[f]||['TIMING',''];$('flag').className='flag '+flag[1];$('flag').textContent=flag[0];
+ setTrackAppearance(f,final);const flag=fmtFlag[f]||['TIMING',''];$('flag').className='flag '+flag[1];$('flag').textContent=flag[0];
  $('lap').innerHTML=qual?'Q'+phase+' <small>/ 3</small>':lap+' <small>/ '+d.totalLaps+'</small>';
  $('progress').style.width=(qual?t/d.duration:lap/d.totalLaps)*100+'%';
  $('leaderTitle').textContent=final?'Final classification':qual?'Q'+phase+' timing':'Running order';
@@ -121,6 +125,7 @@ function renderCountdown(){
  $('calendar').innerHTML=future.slice(0,5).map(x=>'<div class="schedule-item"><div><strong>'+esc(x.country)+'</strong><small>'+esc(x.circuit)+'</small></div><div class="schedule-date">'+esc(actualDate(x.date))+'</div></div>').join('');
 }
 function renderSeason(){
+ setTrackAppearance('NEUTRAL');
  if(settings.display){renderDisplay();return}
  if(mode!=='season'||!data.season||!$('seasonTable'))return;
  const d=data.season;renderCountdown();$('seasonDate').textContent='As of '+d.standingsDate+' · '+d.standingsEvent;
@@ -209,6 +214,7 @@ function renderDisplay(){
  $('displayPageLabel').innerHTML='<strong>'+esc(displayLabels[displayPage])+'</strong><span>'+(pages.indexOf(displayPage)+1)+' / '+pages.length+'</span>';
  $('displayRotate').textContent=settings.displayAuto?'Auto':'Manual';$('displayRotate').classList.toggle('active',!!settings.displayAuto);$('displayRotate').setAttribute('aria-pressed',String(!!settings.displayAuto));
  if(season){
+  setTrackAppearance('NEUTRAL');
   $('displayMeta').textContent='SAVED DATA · '+d.standingsDate;
   $('displayReadoutLabel').textContent='MODE';$('displayReadout').textContent='SEASON';$('displayFlag').className='flag display-flag';$('displayFlag').textContent='SNAPSHOT';$('displayProgress').style.width='0%';
   if(displayPage==='countdown'){const c=displayCountdown(d);$('displayTitle').textContent=c.next?c.next.country:'Next Grand Prix';$('displayMeta').textContent='NEXT GRAND PRIX · SAVED CALENDAR';$('displayReadoutLabel').textContent='SEASON';$('displayReadout').textContent=c.next?String(c.next.year):'—';$('displayStage').innerHTML=c.html}
@@ -216,6 +222,7 @@ function renderDisplay(){
   return;
  }
  const r=run[mode],t=replayTime(d,r),snapshot=qual?qualRows(d,t):raceRows(d,t),f=last(d.status,t)?.[1]||'GREEN',flag=fmtFlag[f]||['TIMING',''];
+ setTrackAppearance(f,snapshot.final);
  $('displayTitle').textContent=snapshot.final?'British Grand Prix · Result':'British Grand Prix';
  $('displayMeta').textContent='SILVERSTONE · '+(qual?'QUALIFYING':'RACE')+' REPLAY · JUL 2025';
  $('displayReadoutLabel').textContent=qual?'PHASE':'LAP';
@@ -254,7 +261,7 @@ function processReplayAlerts(d,before,after,kind){
 
 let lastTick=performance.now();
 async function changeMode(kind){
- const request=++loading; if(run[mode])run[mode].playing=false;mode=kind;settings.lastMode=kind;persistSettings();clearAlert(true);displayPage=kind==='season'?'countdown':'leaderboard';displayRotated=Date.now();
+ const request=++loading;setTrackAppearance('NEUTRAL'); if(run[mode])run[mode].playing=false;mode=kind;settings.lastMode=kind;persistSettings();clearAlert(true);displayPage=kind==='season'?'countdown':'leaderboard';displayRotated=Date.now();
  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.setAttribute('aria-current',b.dataset.mode===mode?'page':'false')});
  $('sourceBadge').textContent=mode==='season'?'SAVED SEASON DATA':'HISTORICAL REPLAY';
  $('main').innerHTML='<div class="load-state">Loading '+(mode==='season'?'season':'recorded')+' data…</div>';

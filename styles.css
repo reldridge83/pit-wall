@@ -74,3 +74,56 @@ dialog{color:var(--text);background:#141b24;border:1px solid #3a485a;border-radi
 .display-order.dense .display-order-row,.display-season-order.dense .display-season-row{font-size:clamp(15px,2.35vw,32px)}
 @media (max-height:650px) and (min-width:651px){.display-order.dense .display-order-row,.display-season-order.dense .display-season-row{font-size:clamp(14px,min(2.35vw,4.6vh),26px)}}
 @media (max-width:650px){.display-order.dense .display-order-row,.display-season-order.dense .display-season-row{font-size:clamp(16px,4.5vw,24px)}}
+
+/* v1.1.1 — whole-track condition remains visible until the recorded flag changes.
+   Saturated surrounding canvas and tinted panels retain high-contrast white timing text. */
+body[data-track-state="amber"]{
+ --bg:#5d3c05;--panel:#352807;--panel2:#453209;--line:#89621e;
+ --track-bg:#5d3c05;--track-panel:#392a0b;--track-raised:#4a3710;--track-row:#41300e;--track-line:#92702a;--track-accent:#ffcf52;
+ background:linear-gradient(135deg,#926007 0%,#5d3c05 55%,#342407 100%);
+ --muted:#e5d9b8;
+}
+body[data-track-state="red"]{
+ --bg:#651923;--panel:#3e171e;--panel2:#52212a;--line:#964851;
+ --track-bg:#651923;--track-panel:#3d1820;--track-raised:#52232b;--track-row:#472028;--track-line:#9f4d57;--track-accent:#ff6e78;
+ background:linear-gradient(135deg,#991d2b 0%,#651923 55%,#38121a 100%);
+ --muted:#f0c8cd;
+}
+body[data-track-state="amber"] .app,body[data-track-state="red"] .app{background:transparent}
+body:is([data-track-state="amber"],[data-track-state="red"]) .topbar{border-color:var(--track-line)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .panel,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-order,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-metric,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-empty{
+ background:var(--track-panel);border-color:var(--track-line)
+}
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-order-head,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-order-row:nth-child(odd),
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-control-row,
+body:is([data-track-state="amber"],[data-track-state="red"]) .focus-driver{
+ background:var(--track-row);border-color:var(--track-line)
+}
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-order-row.display-fav{background:var(--track-raised);box-shadow:inset 4px 0 var(--accent)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-driver-card{
+ background:linear-gradient(145deg,var(--track-raised),var(--track-panel));border-color:var(--track-line);border-top-color:var(--team)
+}
+body:is([data-track-state="amber"],[data-track-state="red"]) .leaderboard td,
+body:is([data-track-state="amber"],[data-track-state="red"]) .leaderboard th,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-order-row{border-color:var(--track-line)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .topbar nav,
+body:is([data-track-state="amber"],[data-track-state="red"]) .replay-controls,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-bar{
+ background:var(--track-panel);border-color:var(--track-line)
+}
+body:is([data-track-state="amber"],[data-track-state="red"]) .mode.active{background:var(--track-raised)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .progress-bar,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-progress{background:var(--track-panel)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .progress-bar span,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-progress span{background:var(--track-accent)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-kicker,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-readout>span,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-metric>span,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-metric small,
+body:is([data-track-state="amber"],[data-track-state="red"]) .display-order-head{color:var(--muted)}
+body[data-track-state="amber"] .flag.sc,body[data-track-state="amber"] .flag.yellow{background:#ffd352;color:#261b06;box-shadow:0 0 0 1px #fff0ad}
+body[data-track-state="red"] .flag.red{background:#ff4e5b;color:#21090d;box-shadow:0 0 0 1px #ffb5bc}
