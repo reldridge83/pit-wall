@@ -6,8 +6,9 @@ const time=s=>{s=Math.max(0,Math.floor(s));return [Math.floor(s/3600),Math.floor
 const lapTime=s=>finite(s)?Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0'):'—';
 const gap=v=>typeof v==='string'?v:finite(v)?(v===0?'0.000':'+'+Math.abs(v).toFixed(3)):'—';
 const actualDate=x=>new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(x));
-const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayRows:'5',displayAuto:true,displaySeconds:15,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,lastMode:'race'};
+const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayRows:'5',displayAuto:true,displaySeconds:15,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,lastMode:'race',raceId:9947};
 let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('pitwall-v1-settings')||'{}')}}catch{}
+if(settings.rows==='20')settings.rows='30';
 let displayPage='leaderboard',displayRotated=Date.now(),alertExpires=0,alertPriority=0,lastPositionAlert=0;
 let mode='race',seasonPage='drivers',data={},run={race:{t:0,playing:false,speed:20},qual:{t:0,playing:false,speed:20}},wakeLock=null,loading=0,seasonRotated=Date.now();
 const speedList=[1,2,5,10,20,30,60];
@@ -22,9 +23,22 @@ function trackAppearance(status,finished=false){return finished?'neutral':status
 function setTrackAppearance(status,finished=false){const next=trackAppearance(status,finished);if(document.body.dataset.trackState!==next)document.body.dataset.trackState=next}
 
 const isFav=d=>settings.team!=='none'&&d.team===settings.team;
-async function getData(kind){if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');return data[kind]=await r.json()}
+const originalRace={id:9947,year:2025,title:'British Grand Prix',circuit:'Silverstone',country:'United Kingdom',date:'2025-07-06T14:00:00Z',group:'Selected classics',file:'data/race.json'};
+let raceLoadController=null,catalogError=false;
+function raceCatalog(){return data.archive?.races?.length?data.archive.races:[originalRace]}
+function selectedRace(){return raceCatalog().find(x=>x.id===Number(settings.raceId))||originalRace}
+function replayMeta(d){return d?.meta||{...originalRace,date:d?.officialStart||originalRace.date}}
+function replayDate(meta){return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(meta.date)).toUpperCase()}
+function archivePicker(id,label){const choices=raceCatalog();return '<label class="archive-picker" for="'+id+'"><span>'+esc(label)+'</span><select id="'+id+'" aria-label="'+esc(label)+'">'+['2026 season','Selected classics'].map(g=>'<optgroup label="'+g+'">'+choices.filter(m=>m.group===g).map(m=>'<option value="'+m.id+'" '+(m.id===selectedRace().id?'selected':'')+'>'+esc(m.year+' · '+m.title+(m.file?' · Offline':''))+'</option>').join('')+'</optgroup>').join('')+'</select>'+(catalogError?'<small class="archive-error">Archive list unavailable · check data/archive.json or reload online.</small>':'')+'</label>'}
+function bindArchivePicker(id,onchange){const el=$(id);if(el){el.value=String(selectedRace().id);el.onchange=()=>{const m=raceCatalog().find(x=>x.id===Number(el.value));if(m&&m.id!==selectedRace().id){settings.raceId=m.id;persistSettings();if(data.race?.sessionKey!==m.id){delete data.race;run.race={t:0,playing:false,speed:run.race.speed}}onchange?.()}}}}
+function abortRaceLoad(){raceLoadController?.abort();raceLoadController=null}
+async function getData(kind,options={}){
+ if(kind==='race'){const m=selectedRace();if(data.race?.sessionKey===m.id)return data.race;if(data.race){run.race={t:0,playing:false,speed:run.race.speed};delete data.race;}const d=await PitWallArchive.load(m,options);if(!options.signal?.aborted&&selectedRace().id===m.id)data.race=d;return d}
+ if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');return data[kind]=await r.json()}
+async function loadCatalog(){try{await getData('archive');catalogError=false;if(!raceCatalog().some(x=>x.id===Number(settings.raceId))){settings.raceId=9947;persistSettings()}}catch{catalogError=true}}
+
 function persistSettings(){try{localStorage.setItem('pitwall-v1-settings',JSON.stringify(settings))}catch{}}
-function save(){persistSettings();applyBrightness();if(!settings.raceAlerts)clearAlert();if(settings.display){ensureDisplayPage();renderDisplay()}else if(mode==='season')renderSeason();else if(data[mode])renderReplay();syncWake()}
+function save(){persistSettings();applyBrightness();if(!settings.raceAlerts)clearAlert();if(mode==='auto'){selectAutoFrame();renderAuto()}else if(settings.display){ensureDisplayPage();renderDisplay()}else if(mode==='season')renderSeason();else if(data[mode])renderReplay();syncWake()}
 function clockMinutes(value){const m=/^(\d{2}):(\d{2})$/.exec(value||'');return m&&Number(m[1])<24&&Number(m[2])<60?Number(m[1])*60+Number(m[2]):null}
 function isNightAt(date,opts=settings){const a=clockMinutes(opts.nightStart),b=clockMinutes(opts.nightEnd);if(!opts.nightDimming||a===null||b===null||a===b)return false;const n=date.getHours()*60+date.getMinutes();return a<b?n>=a&&n<b:n>=a||n<b}
 function effectiveBrightness(date=new Date(),opts=settings){const manual=Math.max(15,Math.min(100,Number(opts.brightness)||100));return isNightAt(date,opts)?Math.min(manual,Math.max(15,Math.min(100,Number(opts.nightBrightness)||35))):manual}
@@ -34,9 +48,9 @@ async function syncWake(){try{if(settings.keepAwake&&'wakeLock'in navigator&&doc
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWake()});
 function panel(title,helper,body,klass=''){return '<section class="panel '+klass+'"><div class="panel-heading"><h2>'+title+'</h2><span class="helper">'+helper+'</span></div>'+body+'</section>'}
 function replayLayout(){
- const qual=mode==='qual';
- $('main').innerHTML='<section class="session"><div><p class="eyebrow">SILVERSTONE · '+(qual?'05':'06')+' JUL 2025 · RECORDED TIMING</p><h1>British Grand Prix</h1><div class="subline">'+(qual?'Qualifying replay':'Race replay')+' · Actual historical feed</div></div><div class="session-status"><div class="lap-block"><p class="eyebrow">'+(qual?'QUALIFYING PHASE':'RACE PROGRESS')+'</p><div id="lap" class="lap-number">—</div></div><span id="flag" class="flag">WAITING</span></div></section><div class="progress-bar"><span id="progress" style="width:0%"></span></div><div class="board-grid"><section class="panel"><div class="panel-heading"><h2 id="leaderTitle">'+(qual?'Qualifying classification':'Running order')+'</h2><span class="helper" id="leaderNote">Recorded data</span></div><div id="board"></div></section><aside class="side" id="side"></aside></div><section class="replay-controls" aria-label="Replay controls"><button id="play" class="primary">▶ Play</button><button class="secondary" id="restart" title="Restart replay">↺ Restart</button><button class="secondary" id="skipBack" title="Back 30 seconds">−30s</button><button class="secondary" id="skipForward" title="Forward 30 seconds">+30s</button><select id="speed" class="speed" aria-label="Replay speed">'+speedList.map(s=>'<option value="'+s+'">'+s+'×</option>').join('')+'</select><div class="timeline"><div class="replay-time"><strong id="elapsed">00:00:00</strong> / <span id="total">00:00:00</span></div><input id="seek" type="range" min="0" value="0" step="1" aria-label="Replay timeline"></div></section>';
- bindReplayControls();
+ const qual=mode==='qual',meta=replayMeta(data[mode]);
+ $('main').innerHTML=(qual?'':archivePicker('racePicker','Historical race'))+'<section class="session"><div><p class="eyebrow">'+esc(meta.circuit.toUpperCase()+' · '+replayDate(meta)+' · RECORDED TIMING')+'</p><h1>'+esc(meta.title)+'</h1><div class="subline">'+(qual?'Qualifying replay':'Race replay')+' · Actual historical feed'+(data[mode].missing?.length?' · Missing '+esc(data[mode].missing.join(', ')):'')+'</div></div><div class="session-status"><div class="lap-block"><p class="eyebrow">'+(qual?'QUALIFYING PHASE':'RACE PROGRESS')+'</p><div id="lap" class="lap-number">—</div></div><span id="flag" class="flag">WAITING</span></div></section><div class="progress-bar"><span id="progress" style="width:0%"></span></div><div class="board-grid"><section class="panel"><div class="panel-heading"><h2 id="leaderTitle">'+(qual?'Qualifying classification':'Running order')+'</h2><span class="helper" id="leaderNote">Recorded data</span></div><div id="board" class="grid-scroll" tabindex="0" role="region" aria-label="Full running order, scroll to view all drivers"></div></section><aside class="side" id="side"></aside></div><section class="replay-controls" aria-label="Replay controls"><button id="play" class="primary">▶ Play</button><button class="secondary" id="restart" title="Restart replay">↺ Restart</button><button class="secondary" id="skipBack" title="Back 30 seconds">−30s</button><button class="secondary" id="skipForward" title="Forward 30 seconds">+30s</button><select id="speed" class="speed" aria-label="Replay speed">'+speedList.map(s=>'<option value="'+s+'">'+s+'×</option>').join('')+'</select><div class="timeline"><div class="replay-time"><strong id="elapsed">00:00:00</strong> / <span id="total">00:00:00</span></div><input id="seek" type="range" min="0" value="0" step="1" aria-label="Replay timeline"></div></section>';
+ bindReplayControls();if(!qual)bindArchivePicker('racePicker',()=>changeMode('race'));
 }
 function bindReplayControls(){
  const state=run[mode];$('speed').value=String(state.speed);
@@ -81,7 +95,7 @@ function qualRows(d,t){
 function focusPanel(rows,qual){
  if(settings.team==='none')return '';
  const f=rows.filter(isFav);if(!f.length)return panel(esc(settings.team),'TEAM FOCUS','<div class="empty">No drivers in this phase.</div>','focus-card');
- return panel(esc(settings.team),'TEAM FOCUS','<div class="focus-content">'+f.slice(0,2).map(x=>'<div class="focus-driver"><div class="name" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+' <span class="driver-number">#'+x.n+'</span></div><div class="focus-position">'+(x.position&&x.position<99?'P'+x.position:'—')+'</div><div class="focus-gap">'+esc(qual?lapTime(x.best):x.status|| (x.position===1?'LEADER':gap(x.gap)))+'</div><div class="focus-extra">'+(qual?'Best lap':(x.st?esc(x.st[2])+' · ':'')+x.pit+' pit '+(x.pit===1?'stop':'stops'))+'</div></div>').join('')+'</div>','focus-card');
+ return panel(esc(settings.team),'TEAM FOCUS','<div class="focus-content">'+f.slice(0,2).map(x=>'<div class="focus-driver"><div class="name" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+' <span class="driver-number">#'+x.n+'</span></div><div class="focus-position">'+(x.position&&x.position<99?'P'+x.position:'—')+'</div><div class="focus-gap">'+esc(qual?lapTime(x.best):x.status|| (x.position===1?'LEADER':gap(x.gap)))+'</div><div class="focus-extra">'+(qual?'Best lap':(x.st?esc(x.st[2])+' · ':'')+(x.pit??'—')+' pit '+(x.pit===1?'stop':'stops'))+'</div></div>').join('')+'</div>','focus-card');
 }
 function renderReplay(){
  if(settings.display){renderDisplay();return}
@@ -92,17 +106,16 @@ function renderReplay(){
  $('lap').innerHTML=qual?'Q'+phase+' <small>/ 3</small>':lap+' <small>/ '+d.totalLaps+'</small>';
  $('progress').style.width=(qual?t/d.duration:lap/d.totalLaps)*100+'%';
  $('leaderTitle').textContent=final?'Final classification':qual?'Q'+phase+' timing':'Running order';
- $('leaderNote').textContent=final?'Published session result':qual?'Reconstructed best completed laps':'Recorded timing · gaps to leader';
- const limit=Math.max(5,Math.min(20,Number(settings.rows)||10));
+ $('leaderNote').textContent=(final?'Published result':qual?'Completed laps':'Recorded gaps')+' · '+rows.length+' drivers'+(rows.length>10?' · scroll for full field':'');
  let heads=qual?'<th>POS</th><th>DRIVER</th><th>BEST LAP</th><th>GAP</th>':'<th>POS</th><th>DRIVER</th><th>GAP</th><th class="interval-col">INT.</th><th>TYRE</th><th>PITS</th>';
- let rowHtml=rows.slice(0,limit).map((x,i)=>{
+ let rowHtml=rows.map((x,i)=>{
   let classes=[isFav(x)?'fav':'',qual&&!final&&((phase===1&&i===15)||(phase===2&&i===10))?'elimination':''].join(' ');
   let cells=qual?'<td class="'+(fastest?.n===x.n?'best':'')+'">'+lapTime(x.best)+'</td><td>'+ esc(i===0&&finite(x.best)?'—':gap(x.gap))+'</td>':'<td>'+esc(x.status||(x.position===1?'LEADER':gap(x.gap)))+'</td><td class="interval-col muted">'+(x.position===1||final?'—':esc(gap(x.interval)))+'</td><td>'+tire(x.st,x.lap)+'</td><td>'+x.pit+'</td>';
   return '<tr class="'+classes+'"><td class="pos">'+(x.position&&x.position<99?x.position:'—')+'</td><td>'+driverCell(x)+'</td>'+cells+'</tr>';
  }).join('');
- $('board').innerHTML='<table class="leaderboard"><thead><tr>'+heads+'</tr></thead><tbody>'+rowHtml+'</tbody></table>';
+ const scroll=$('board').scrollTop||0;$('board').innerHTML='<table class="leaderboard"><thead><tr>'+heads+'</tr></thead><tbody>'+rowHtml+'</tbody></table>';$('board').scrollTop=scroll;
  const weather=last(d.weather,t);const metric=(label,value,small=false)=>'<div class="metric"><div class="label">'+label+'</div><div class="value '+(small?'small':'')+'">'+value+'</div></div>';
- const track=panel('Track conditions','AT '+time(t),'<div class="track-content">'+metric('Air',weather?Math.round(weather[1])+'°':'—')+metric('Track',weather?Math.round(weather[2])+'°':'—')+metric('Rain',weather?(weather[3]?'WET':'DRY'):'—',true)+'</div>');
+ const track=panel('Track conditions','AT '+time(t),'<div class="track-content">'+metric('Air',weather&&finite(weather[1])?Math.round(weather[1])+'°':'—')+metric('Track',weather&&finite(weather[2])?Math.round(weather[2])+'°':'—')+metric('Rain',weather&&weather[3]!=null?(weather[3]?'WET':'DRY'):'—',true)+'</div>');
  const fast=panel(qual?'Fastest in Q'+phase:'Fastest completed lap','', '<div class="fastest-content"><span>'+ (fastest?esc(fastest.code):'No completed lap')+'</span><strong>'+lapTime(fastest?.best)+'</strong></div>');
  let events=d.events.filter(x=>x[0]<=t).slice(-4).reverse();
  const control=panel('Race control','LATEST MESSAGES',events.length?'<ul class="control-list">'+events.map(x=>'<li><time>'+time(x[0]).slice(3)+'</time><span class="notice-text">'+esc(x[1])+'</span></li>').join('')+'</ul>':'<div class="empty">Awaiting race-control messages.</div>','race-control');
@@ -139,6 +152,7 @@ function renderSeason(){
 const displayLabels={leaderboard:'Leaderboard',team:'Team focus',control:'Race control',countdown:'Next Grand Prix',drivers:'Drivers’ standings',teams:'Constructors’ standings',results:'Latest race'};
 function replayTime(d,r){return Math.max(0,Math.min(d.duration,r.t-Number(settings.delay||0)))}
 function displayPages(){
+ if(mode==='auto')return autoState.frame?.state==='waiting'?['leaderboard']:autoHasSession()?settings.team==='none'?['leaderboard','control']:['leaderboard','team','control']:['countdown','drivers','teams','results'];
  if(mode==='season')return ['countdown','drivers','teams','results'];
  return settings.team==='none'?['leaderboard','control']:['leaderboard','team','control'];
 }
@@ -152,7 +166,8 @@ function updateDisplayToggle(){
 function toggleDisplay(){
  settings.display=!settings.display;persistSettings();updateDisplayToggle();
  displayRotated=Date.now();ensureDisplayPage();
- if(!data[mode])return;
+ if(!data[mode]){if(mode==='race')changeMode('race');return;}
+ if(mode==='auto'){autoLayout();renderAuto();return}
  if(settings.display){displayLayout();renderDisplay()}
  else if(mode==='season'){seasonLayout();renderSeason()}
  else{replayLayout();renderReplay()}
@@ -164,7 +179,7 @@ function advanceDisplay(dir=1){
 function displayLayout(){
  const season=mode==='season',qual=mode==='qual';
  const playback=season?'':'<div class="display-playback"><button id="play" class="primary">▶ Play</button><button id="restart" class="display-small" aria-label="Restart replay" title="Restart replay">↺</button><select id="speed" aria-label="Replay speed">'+speedList.map(s=>'<option value="'+s+'">'+s+'×</option>').join('')+'</select><div class="display-timeline"><input id="seek" type="range" min="0" value="0" step="1" aria-label="Replay timeline"><div class="replay-time"><strong id="elapsed">00:00:00</strong> / <span id="total">00:00:00</span></div></div></div>';
- $('main').innerHTML='<section class="display-shell" aria-label="Dedicated display"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="displayMeta">'+(season?'SAVED SEASON DATA':'SILVERSTONE · JULY 2025 · REPLAY')+'</div><h1 id="displayTitle">'+(season?'Season overview':'British Grand Prix')+'</h1></div><div class="display-header-right"><div class="display-readout"><span id="displayReadoutLabel">'+(season?'SEASON':qual?'PHASE':'LAP')+'</span><strong id="displayReadout">—</strong></div><span class="flag display-flag" id="displayFlag">'+(season?'SAVED DATA':'WAITING')+'</span></div></div><div class="display-progress"><span id="displayProgress"></span></div><div id="displayStage" class="display-stage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" title="Previous display" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" title="Next display" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true" title="Toggle automatic rotation">Auto</button></div>'+playback+'</div></section>';
+ $('main').innerHTML='<section class="display-shell" aria-label="Dedicated display"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="displayMeta">'+(season?'SAVED SEASON DATA':'RECORDED TIMING')+'</div><h1 id="displayTitle">'+(season?'Season overview':esc(replayMeta(data[mode]).title))+'</h1></div><div class="display-header-right"><div class="display-readout"><span id="displayReadoutLabel">'+(season?'SEASON':qual?'PHASE':'LAP')+'</span><strong id="displayReadout">—</strong></div><span class="flag display-flag" id="displayFlag">'+(season?'SAVED DATA':'WAITING')+'</span></div></div><div class="display-progress"><span id="displayProgress"></span></div><div id="displayStage" class="display-stage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" title="Previous display" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" title="Next display" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true" title="Toggle automatic rotation">Auto</button></div>'+playback+'</div></section>';
  $('displayPrev').onclick=()=>advanceDisplay(-1);$('displayNext').onclick=()=>advanceDisplay(1);
  $('displayRotate').onclick=()=>{settings.displayAuto=!settings.displayAuto;displayRotated=Date.now();persistSettings();renderDisplay()};
  if(!season)bindReplayControls();
@@ -173,8 +188,8 @@ function displayPos(x){return x.position&&x.position<99?x.position:'—'}
 function displayMetric(label,value,note=''){return '<div class="display-metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(note?'<small>'+esc(note)+'</small>':'')+'</div>'}
 function displayTrack(d,t,fastest){
  const w=last(d.weather,t);
- const weather=w?(w[3]?'WET':'DRY'):'—';
- return '<div class="display-metric-stack">'+displayMetric('Fastest lap',lapTime(fastest?.best),fastest?.code||'No completed lap')+displayMetric('Track',w?Math.round(w[2])+'°':'—',weather)+displayMetric('Air',w?Math.round(w[1])+'°':'—')+'</div>'
+ const weather=w&&w[3]!=null?(w[3]?'WET':'DRY'):'—';
+ return '<div class="display-metric-stack">'+displayMetric('Fastest lap',lapTime(fastest?.best),fastest?.code||'No completed lap')+displayMetric('Track',w&&finite(w[2])?Math.round(w[2])+'°':'—',weather)+displayMetric('Air',w&&finite(w[1])?Math.round(w[1])+'°':'—')+'</div>'
 }
 function displayTyre(s,lap){return s?tire(s,lap):'<span class="muted">—</span>'}
 function displayReplayBoard(rows,qual,final,fastest,d,t){
@@ -188,7 +203,7 @@ function displayFocus(rows,qual,d,t){
  if(!f.length)return '<div class="display-empty"><strong>'+esc(settings.team)+'</strong><p>No drivers in this phase.</p></div>';
  const cards=f.map(x=>{
   const pos=displayPos(x);
-  return '<article class="display-driver-card" style="--team:'+teamColor(x.color)+'"><div class="display-driver-name"><span>'+esc(x.code)+'</span><small>#'+esc(x.n)+'</small></div><div class="display-big-position">'+(pos==='—'?'—':'P'+pos)+'</div><div class="display-focus-gap">'+esc(qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap)))+'</div><div class="display-focus-details">'+(qual?'<span>BEST LAP</span>':'<div>'+displayTyre(x.st,x.lap)+' <span>'+esc(x.st?.[2]||'TYRE')+'</span></div><div><strong>'+x.pit+'</strong><span>'+(x.pit===1?'PIT STOP':'PIT STOPS')+'</span></div>')+'</div></article>'
+  return '<article class="display-driver-card" style="--team:'+teamColor(x.color)+'"><div class="display-driver-name"><span>'+esc(x.code)+'</span><small>#'+esc(x.n)+'</small></div><div class="display-big-position">'+(pos==='—'?'—':'P'+pos)+'</div><div class="display-focus-gap">'+esc(qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap)))+'</div><div class="display-focus-details">'+(qual?'<span>BEST LAP</span>':'<div>'+displayTyre(x.st,x.lap)+' <span>'+esc(x.st?.[2]||'TYRE')+'</span></div><div><strong>'+(x.pit??'—')+'</strong><span>'+(x.pit===1?'PIT STOP':'PIT STOPS')+'</span></div>')+'</div></article>'
  }).join('');
  return '<div class="display-team-view"><div class="display-view-heading"><span>'+esc(settings.team)+'</span><span>'+ (qual?'QUALIFYING':'TEAM TIMING')+'</span></div><div class="display-driver-grid">'+cards+'</div></div>'
 }
@@ -209,6 +224,7 @@ function displayCountdown(d,now=Date.now()){
  return {next,html:'<div class="display-countdown"><div class="display-countdown-info"><p>'+esc(next.circuit)+'</p><strong>'+esc(actualDate(next.date))+' UK</strong></div><div class="display-countdown-grid">'+units.map(([v,u])=>'<div><strong>'+String(v).padStart(2,'0')+'</strong><span>'+u+'</span></div>').join('')+'</div><div class="display-countdown-foot">RACE START COUNTDOWN · SAVED CALENDAR</div></div>'}
 }
 function renderDisplay(){
+ if(mode==='auto'){renderAuto();return}
  if(!settings.display||!data[mode]||!$('displayStage'))return;
  const pages=ensureDisplayPage(),d=data[mode],season=mode==='season',qual=mode==='qual';
  $('displayPageLabel').innerHTML='<strong>'+esc(displayLabels[displayPage])+'</strong><span>'+(pages.indexOf(displayPage)+1)+' / '+pages.length+'</span>';
@@ -223,8 +239,8 @@ function renderDisplay(){
  }
  const r=run[mode],t=replayTime(d,r),snapshot=qual?qualRows(d,t):raceRows(d,t),f=last(d.status,t)?.[1]||'GREEN',flag=fmtFlag[f]||['TIMING',''];
  setTrackAppearance(f,snapshot.final);
- $('displayTitle').textContent=snapshot.final?'British Grand Prix · Result':'British Grand Prix';
- $('displayMeta').textContent='SILVERSTONE · '+(qual?'QUALIFYING':'RACE')+' REPLAY · JUL 2025';
+ const meta=replayMeta(d);$('displayTitle').textContent=meta.title+(snapshot.final?' · Result':'');
+ $('displayMeta').textContent=meta.circuit.toUpperCase()+' · '+(qual?'QUALIFYING':'RACE')+' REPLAY · '+replayDate(meta);
  $('displayReadoutLabel').textContent=qual?'PHASE':'LAP';
  $('displayReadout').innerHTML=qual?'Q'+snapshot.phase+' <small>/ 3</small>':snapshot.lap+' <small>/ '+d.totalLaps+'</small>';
  $('displayFlag').className='flag display-flag '+flag[1];$('displayFlag').textContent=flag[0];
@@ -251,21 +267,203 @@ function detectReplayAlert(d,before,after,kind,favourite){
  return {title:x.code+' · P'+x.a+' → P'+x.b,detail:x.b===1?'New race leader':'Recorded position change'+(x.team===favourite?' · '+x.team:''),style:'position',priority:1};
 }
 function clearAlert(resetCooldown=false){alertExpires=0;alertPriority=0;if(resetCooldown)lastPositionAlert=0;const alert=$('raceAlert');alert.hidden=true;alert.innerHTML=''}
-function processReplayAlerts(d,before,after,kind){
- if(!settings.raceAlerts||after<=before)return;
- const candidate=detectReplayAlert(d,before,after,kind,settings.team),now=Date.now();
- if(!candidate||alertExpires>now&&candidate.priority<alertPriority||candidate.priority===1&&now-lastPositionAlert<5000)return;
+function emitTimingAlert(candidate,source='HISTORICAL REPLAY'){
+ const now=Date.now();
+ if(!settings.raceAlerts||!candidate||alertExpires>now&&candidate.priority<alertPriority||candidate.priority===1&&now-lastPositionAlert<5000)return;
  if(candidate.priority===1)lastPositionAlert=now;
- const alert=$('raceAlert');alert.className='race-alert alert-'+candidate.style;alert.innerHTML='<span class="alert-kicker">HISTORICAL REPLAY</span><strong>'+esc(candidate.title)+'</strong><span class="alert-detail">'+esc(candidate.detail)+'</span>';alert.hidden=false;alertExpires=now+(candidate.priority>=2?5200:4000);alertPriority=candidate.priority;
+ const alert=$('raceAlert');alert.className='race-alert alert-'+candidate.style;alert.innerHTML='<span class="alert-kicker">'+esc(source)+'</span><strong>'+esc(candidate.title)+'</strong><span class="alert-detail">'+esc(candidate.detail)+'</span>';alert.hidden=false;alertExpires=now+(candidate.priority>=2?5200:4000);alertPriority=candidate.priority;
+}
+function processReplayAlerts(d,before,after,kind){
+ if(after<=before)return;emitTimingAlert(detectReplayAlert(d,before,after,kind,settings.team));
+}
+
+/* Auto / Live is an independent, private timing client. The archive player is unchanged. */
+let autoEpoch=0;
+let autoState={config:null,error:null,queue:[],frame:null,latest:null,lastSuccess:0,nextPoll:0,busy:false,demo:null};
+const autoHasSession=()=>!!(autoState.frame&&['waiting','active','finishing'].includes(autoState.frame.state)&&autoState.frame.session);
+const autoStale=()=>!autoState.demo&&autoHasSession()&&(!!autoState.error||Date.now()-autoState.lastSuccess>45000||(['active','finishing'].includes(autoState.frame.state)&&(!autoState.frame.lastDataAt||Date.now()-new Date(autoState.frame.lastDataAt).getTime()>Math.max(90000,(Number(settings.delay)||0)*1000+90000))));
+function autoLayout(){
+ const display=!!settings.display;
+ $('main').innerHTML=display?'<section class="display-shell auto-shell"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="autoMeta">AUTO / LIVE</div><h1 id="autoTitle">Between races</h1></div><div class="display-header-right"><div class="display-readout"><span id="autoReadoutLabel">STATUS</span><strong id="autoReadout">—</strong></div><span id="autoFlag" class="flag display-flag">AUTO</span></div></div><div class="display-progress"><span id="autoProgress"></span></div><div class="display-stage" id="autoStage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true">Auto</button></div><div class="auto-actions"><button id="autoDemo" class="display-small">Test drive</button><button id="autoSetup" class="display-small">Live setup</button></div></div></section>':
+ '<section class="session"><div><p class="eyebrow" id="autoMeta">AUTO / LIVE</p><h1 id="autoTitle">Between races</h1><div class="subline" id="autoSub"></div></div><div class="session-status"><div class="lap-block"><p class="eyebrow" id="autoReadoutLabel">STATUS</p><div id="autoReadout" class="lap-number">—</div></div><span id="autoFlag" class="flag">AUTO</span></div></section><div class="progress-bar"><span id="autoProgress"></span></div><div id="autoNotice" class="auto-notice"></div>'+archivePicker('demoPicker','Test drive race')+'<div id="autoStage" class="auto-stage"></div><div class="auto-dashboard-toolbar"><div class="auto-actions"><button id="autoDemo" class="secondary">Test drive</button><button id="autoSetup" class="primary">Live setup</button></div><span class="muted" id="autoFoot">OpenF1 · Private live access</span></div>';
+ $('autoSetup').onclick=()=>{renderLiveSetup();$('liveSetupDialog').showModal();checkConfiguration(false)};
+ $('autoDemo').onclick=()=>autoState.demo||autoState.demoLoading?stopDemo():startDemo();if(!display)bindArchivePicker('demoPicker',()=>{if(autoState.demo||autoState.demoLoading)stopDemo();renderAuto()});
+ if(display){
+  $('displayPrev').onclick=()=>advanceDisplay(-1);$('displayNext').onclick=()=>advanceDisplay(1);
+  $('displayRotate').onclick=()=>{settings.displayAuto=!settings.displayAuto;displayRotated=Date.now();persistSettings();renderAuto()};
+ }
+}
+async function liveRequest(op,body){
+ const options={credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}};
+ if(body!==undefined){options.method='POST';options.headers['Content-Type']='application/json';options.body=JSON.stringify(body)}
+ let result;try{result=await fetch('/api/live?op='+encodeURIComponent(op),options)}catch{throw Error('Cannot reach the Pit Wall live server.')}
+ let value;try{value=await result.json()}catch{throw Error('Live endpoint unavailable. Check the api folder has been deployed in Vercel.')}
+ if(!result.ok){const e=Error(value.error||'Live server returned '+result.status);e.status=result.status;e.retryAfter=value.retryAfter||60;throw e}
+ return value;
+}
+function startAuto(){
+ autoEpoch++;autoState={config:null,error:null,queue:[],frame:null,latest:null,lastSuccess:0,nextPoll:0,busy:false,demo:null};
+ displayPage='countdown';displayRotated=Date.now();clearAlert(true);renderAuto();checkConfiguration(true);
+}
+function stopAuto(){autoEpoch++;abortRaceLoad();autoState.demo=null;autoState.demoLoading=false;autoState.busy=false;clearAlert(true)}
+async function checkConfiguration(runPoll=true){
+ if(mode!=='auto')return;
+ const epoch=autoEpoch;
+ try{const status=await liveRequest('status');if(epoch!==autoEpoch||mode!=='auto')return;autoState.config=status;if(!autoState.latest||!status.configured||!status.unlocked)autoState.error=null;autoState.nextPoll=Date.now();if(runPoll&&status.configured&&status.unlocked&&!autoState.demo)pollAuto()}
+ catch(e){if(epoch!==autoEpoch||mode!=='auto')return;autoState.config=null;autoState.error=e.message;autoState.nextPoll=Date.now()+60000}
+ renderLiveSetup();renderAuto();
+}
+function liveAlertBetween(a,b){
+ if(!a||!b||a.session?.id!==b.session?.id||!['active','finishing'].includes(b.state))return null;
+ if(b.flag!==a.flag&&fmtFlag[b.flag]){const f=fmtFlag[b.flag];return {title:f[0],detail:'OpenF1 track status',style:f[1],priority:3}}
+ const lastEvent=a.events?.at(-1)?.[0]??-1;
+ const sector=(b.events||[]).filter(x=>x[0]>lastEvent&&x[2]==='Flag'&&['YELLOW','DOUBLE YELLOW'].includes(x[3])&&/SECTOR/i.test(x[1])).at(-1);
+ if(sector&&b.flag==='GREEN')return {title:sector[3]+' FLAG',detail:sector[1],style:'yellow',priority:2};
+ if(b.kind!=='race'||b.flag!=='GREEN')return null;
+ const old=new Map((a.rows||[]).map(x=>[x.n,x.position]));
+ const changes=(b.rows||[]).filter(x=>finite(old.get(x.n))&&finite(x.position)&&old.get(x.n)!==x.position);
+ const x=changes.find(x=>x.position===1)||changes.find(x=>x.team===settings.team)||changes.find(x=>x.position<=5&&x.position<old.get(x.n));
+ return x?{title:x.code+' · P'+old.get(x.n)+' → P'+x.position,detail:x.position===1?'New race leader':'Recorded position change',style:'position',priority:1}:null;
+}
+function setAutoFrame(frame,alert=true){
+ const previous=autoState.frame,was=autoHasSession(),priorId=previous?.session?.id;autoState.frame=frame;
+ const has=autoHasSession();
+ if(has!==was||priorId!==frame?.session?.id){displayPage=has?'leaderboard':'countdown';displayRotated=Date.now();clearAlert(true)}
+ if(alert&&frame&&!autoStale())emitTimingAlert(liveAlertBetween(previous,frame),'OPENF1 · LIVE TIMING');
+}
+function selectAutoFrame(){
+ if(mode!=='auto'||autoState.demo)return;
+ const now=Date.now(),cutoff=now-Number(settings.delay||0)*1000;
+ autoState.queue=autoState.queue.filter(x=>now-x.received<240000);
+ let selected=autoState.queue.filter(x=>x.received<=cutoff).at(-1);
+ if(!selected){if(autoState.frame){autoState.shownReceived=null;setAutoFrame(null,false);clearAlert(true)}return}
+ if(selected.frame!==autoState.frame){const forward=autoState.shownReceived==null||selected.received>=autoState.shownReceived;autoState.shownReceived=selected.received;if(!forward)clearAlert(true);setAutoFrame(selected.frame,forward)}
+}
+async function pollAuto(){
+ if(mode!=='auto'||autoState.busy||autoState.demo||autoState.demoLoading||!autoState.config?.configured||!autoState.config?.unlocked)return;
+ const epoch=autoEpoch;autoState.busy=true;
+ try{
+  const frame=await liveRequest('frame',{});if(epoch!==autoEpoch||mode!=='auto'||autoState.demo)return;
+  autoState.lastSuccess=Date.now();autoState.error=null;autoState.latest=frame;autoState.queue.push({received:Date.now(),frame});
+  autoState.nextPoll=Date.now()+Math.max(15,Math.min(120,Number(frame.pollAfter)||15))*1000;selectAutoFrame();
+ }catch(e){if(epoch!==autoEpoch||mode!=='auto'||autoState.demo)return;autoState.error=e.message;autoState.nextPoll=Date.now()+Math.max(15,Number(e.retryAfter)||60)*1000;if(e.status===401&&autoState.config)autoState.config.unlocked=false;clearAlert(true)}
+ finally{if(epoch===autoEpoch){autoState.busy=false;renderAuto();renderLiveSetup()}}
+}
+async function startDemo(){
+ const epoch=++autoEpoch;abortRaceLoad();const controller=new AbortController();raceLoadController=controller;
+ autoState.demoLoading=true;autoState.demoProgress='Preparing historical race…';autoState.error=null;autoState.busy=false;autoState.queue=[];autoState.latest=null;setAutoFrame(null,false);clearAlert(true);renderAuto();
+ try{const d=await getData('race',{signal:controller.signal,progress:message=>{if(epoch===autoEpoch){autoState.demoProgress=message;renderAuto()}}});if(epoch!==autoEpoch||mode!=='auto')return;const m=replayMeta(d);autoState.demo={start:performance.now(),before:0,ended:false,d};autoState.demoLoading=false;autoState.error=null;autoState.queue=[];autoState.latest=null;clearAlert(true);setAutoFrame({state:'idle',demo:true,next:{name:'Race',country:m.country,circuit:m.circuit}},false);renderAuto()}
+ catch(e){if(epoch===autoEpoch){autoState.demoLoading=false;autoState.error='Historical test drive unavailable: '+e.message;renderAuto()}}
+ finally{if(raceLoadController===controller)raceLoadController=null}
+}
+function stopDemo(){autoEpoch++;abortRaceLoad();autoState.demo=null;autoState.demoLoading=false;autoState.queue=[];autoState.latest=null;autoState.error=null;autoState.busy=false;autoState.nextPoll=0;setAutoFrame(null,false);clearAlert(true);renderAuto();checkConfiguration(true)}
+function tickDemo(){
+ const demo=autoState.demo;if(!demo)return;
+ const elapsedReal=Math.max(0,(performance.now()-demo.start)/1000);
+ if(elapsedReal<4||demo.ended)return;
+ const t=Math.min(demo.d.duration,(elapsedReal-4)*60),d=demo.d;
+ if(t>=d.duration&&elapsedReal>=4+d.duration/60+4){demo.ended=true;setAutoFrame({state:'idle',demo:true,next:null},false);return}
+ const snap=raceRows(d,t);const flag=last(d.status,t)?.[1]||'GREEN';
+ const m=replayMeta(d);const frame={state:snap.final?'finishing':'active',demo:true,session:{id:m.id,name:'Race',type:'Race',country:m.country,circuit:m.circuit,start:d.start,year:m.year,title:m.title},kind:'race',flag:snap.final?'CHEQUERED':flag,lap:snap.lap,totalLaps:d.totalLaps,rows:snap.rows,fastest:snap.fastest,elapsed:t,weather:last(d.weather,t),events:d.events.filter(x=>x[0]<=t).slice(-12),checkedAt:new Date().toISOString(),next:null};
+ setAutoFrame(frame,false);emitTimingAlert(detectReplayAlert(d,demo.before,t,'race',settings.team),'DEMO · HISTORICAL '+m.year);demo.before=t;
+}
+function tickAuto(){
+ if(mode!=='auto')return;
+ if(autoState.demo)tickDemo();else if(!autoState.demoLoading){
+  if(autoState.config?.configured&&autoState.config?.unlocked&&Date.now()>=autoState.nextPoll&&!autoState.busy)pollAuto();
+  selectAutoFrame();
+ }
+ if(settings.display&&settings.displayAuto&&!$('settingsDialog').open&&!$('liveSetupDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);
+ else renderAuto();
+}
+function liveSetupMessage(text){$('liveSetupFeedback').textContent=text||''}
+function renderLiveSetup(){
+ const s=autoState.config;
+ $('liveSetupStatus').textContent= s?.configured?(s.unlocked?'Live provider configured · this display is unlocked.':'Live provider configured. Enter your private display access key.'):(autoState.error||'Live provider not configured. The saved calendar and historical test drive work without any credentials.');
+ $('unlockLive').disabled=!s?.configured||s.unlocked;$('testLive').disabled=!s?.configured||!s.unlocked;$('lockLive').disabled=!s?.unlocked;
+}
+async function doLiveSetup(op){
+ const epoch=autoEpoch;liveSetupMessage(op==='test'?'Testing authentication…':op==='unlock'?'Unlocking display…':'Locking display…');
+ const key=$('displayKey').value; $('displayKey').value='';
+ try{const result=await liveRequest(op,op==='unlock'?{accessKey:key}:{});if(epoch!==autoEpoch||mode!=='auto')return;
+  if(op==='test'){liveSetupMessage(result.message);return}
+  if(op==='unlock'){autoState.config={...autoState.config,unlocked:true};autoState.nextPoll=Date.now();liveSetupMessage('Display unlocked. Automatic session detection is on.');if(!autoState.demo)pollAuto()}
+  else{autoEpoch++;autoState.busy=false;autoState.config={...autoState.config,unlocked:false};autoState.queue=[];autoState.latest=null;setAutoFrame(null,false);clearAlert(true);liveSetupMessage('Display locked. Live timing is disabled.')}
+ }catch(e){liveSetupMessage(e.message)}
+ renderLiveSetup();renderAuto();
+}
+function autoInfo(){
+ const f=autoState.frame,config=autoState.config,stale=autoStale();
+ if(autoState.demoLoading)return {badge:'DEMO · LOADING',note:autoState.demoProgress||'Preparing historical race…',stale:false};
+ if(autoState.demo){return {badge:'DEMO · '+replayMeta(autoState.demo.d).year,note:autoState.demo.ended?'Historical test drive complete · automatically returned to season mode.':f?.state==='idle'?'Historical test drive · waiting for simulated session…':'Historical test drive · accelerated 60× · no live data',stale:false}}
+ if(autoState.error)return {badge:stale?'STALE':'OFFLINE',note:autoState.error,stale};
+ if(!config?.configured)return {badge:'AUTO · OFFLINE',note:config?'Live access not configured · saved calendar available · use Test drive to try auto switching.':'Checking live server configuration…',stale:false};
+ if(!config.unlocked)return {badge:'LOCKED',note:'Open Live setup and enter your private display access key.',stale:false};
+ if(!f&&Number(settings.delay)>0&&autoState.queue.length)return {badge:'BUFFERING',note:'Buffering '+settings.delay+' seconds of timing to avoid broadcast spoilers.',stale:false};
+ if(stale)return {badge:'STALE',note:'Timing feed is delayed or unavailable · last snapshot retained.',stale:true};
+ if(!f)return {badge:'CHECKING',note:'Checking the current OpenF1 session…',stale:false};
+ if(f.state==='idle')return {badge:'AUTO · SEASON',note:'No active session · checking the schedule automatically.',stale:false};
+ if(f.state==='waiting')return {badge:'WAITING',note:'Scheduled session detected · awaiting confirmed timing activity.',stale:false};
+ return {badge:Number(settings.delay)>0?'DELAYED LIVE':'LIVE TIMING',note:'OpenF1 · '+(settings.delay?settings.delay+'s broadcast buffer · ':'')+'~15s polling'+(f.missing?.length?' · partial data: '+f.missing.join(', '):''),stale:false};
+}
+function liveWeather(w){const metric=(l,v)=>'<div class="metric"><div class="label">'+l+'</div><div class="value">'+esc(v)+'</div></div>';return panel('Track conditions','OPENF1','<div class="track-content">'+metric('Air',w&&finite(w[1])?Math.round(w[1])+'°':'—')+metric('Track',w&&finite(w[2])?Math.round(w[2])+'°':'—')+metric('Rain',w&&w[3]!=null?(w[3]?'WET':'DRY'):'—')+'</div>')}
+function autoDashboardTiming(f){
+ const qual=f.kind!=='race',rows=f.rows||[];
+ const heads=qual?'<th>POS</th><th>DRIVER</th><th>BEST LAP</th><th>GAP</th>':'<th>POS</th><th>DRIVER</th><th>GAP</th><th class="interval-col">INT.</th><th>TYRE</th><th>PITS</th>';
+ const body=rows.map(x=>'<tr class="'+(isFav(x)?'fav':'')+'"><td class="pos">'+displayPos(x)+'</td><td>'+driverCell(x)+'</td>'+(qual?'<td>'+lapTime(x.best)+'</td><td>'+esc(x.position===1?'—':gap(x.gap))+'</td>':'<td>'+esc(x.position===1?'LEADER':gap(x.gap))+'</td><td class="interval-col muted">'+esc(x.position===1?'—':gap(x.interval))+'</td><td>'+displayTyre(x.st,x.lap||1)+'</td><td>'+esc(x.pit??'—')+'</td>')+'</tr>').join('');
+ const controls=(f.events||[]).slice(-4).reverse();
+ return '<div class="board-grid">'+panel(qual?'Reconstructed best completed laps':'Running order',rows.length+' drivers'+(rows.length>10?' · scroll for full field':''),'<div id="liveGrid" class="grid-scroll" tabindex="0" role="region" aria-label="Full running order, scroll to view all drivers"><table class="leaderboard"><thead><tr>'+heads+'</tr></thead><tbody>'+body+'</tbody></table></div>')+'<aside class="side">'+focusPanel(rows,qual)+liveWeather(f.weather)+panel('Fastest completed lap','', '<div class="fastest-content"><span>'+esc(f.fastest?.code||'No completed lap')+'</span><strong>'+lapTime(f.fastest?.best)+'</strong></div>')+panel('Race control','LATEST MESSAGES',controls.length?'<ul class="control-list">'+controls.map(x=>'<li><time>'+time(x[0]).slice(3)+'</time><span class="notice-text">'+esc(x[1])+'</span></li>').join('')+'</ul>':'<div class="empty">Awaiting race control.</div>','race-control')+'</aside></div>';
+}
+function autoNextCountdown(next){
+ if(!next?.start||!Number.isFinite(Date.parse(next.start)))return displayCountdown(data.season||{calendar:[]});
+ const s=Math.max(0,Math.floor((Date.parse(next.start)-Date.now())/1000)),units=[[Math.floor(s/86400),'DAYS'],[Math.floor(s/3600)%24,'HRS'],[Math.floor(s/60)%60,'MIN'],[s%60,'SEC']];
+ return {next,html:'<div class="display-countdown"><div class="display-countdown-info"><p>'+esc(next.name)+' · '+esc(next.circuit||next.country)+'</p><strong>'+esc(actualDate(next.start))+' UK</strong></div><div class="display-countdown-grid">'+units.map(([n,u])=>'<div><strong>'+String(n).padStart(2,'0')+'</strong><span>'+u+'</span></div>').join('')+'</div><div class="display-countdown-foot">NEXT SCHEDULED SESSION · SUBJECT TO CHANGE</div></div>'}
+}
+function renderAuto(){
+ if(mode!=='auto'||!data.auto||!$('autoStage'))return;
+ const f=autoState.frame,info=autoInfo(),has=autoHasSession(),d=data.season,display=settings.display;ensureDisplayPage();
+ $('sourceBadge').textContent=info.badge;$('autoMeta').textContent=display?info.note:'AUTO / LIVE · '+info.badge;
+ $('autoDemo').textContent=autoState.demoLoading?'Cancel download':autoState.demo?'Stop demo':'Test drive';$('autoDemo').classList.toggle('active',!!autoState.demo||!!autoState.demoLoading);if(!display){$('demoPicker').disabled=!!autoState.demoLoading||!!autoState.demo;}
+ if(!display){$('autoSub').textContent=autoState.demo?'Historical demonstration · '+replayMeta(autoState.demo.d).year+' '+replayMeta(autoState.demo.d).title:autoState.demoLoading?'Preparing '+selectedRace().title:f?.checkedAt?'Feed checked '+actualDate(f.checkedAt)+' UK':'Automatic session detection';$('autoNotice').textContent=info.note;$('autoNotice').className='auto-notice '+(info.stale||autoState.error?'warning':'');$('autoFoot').textContent=info.badge}
+ else{const pages=displayPages();$('displayPageLabel').innerHTML='<strong>'+esc(displayLabels[displayPage])+'</strong><span>'+(pages.indexOf(displayPage)+1)+' / '+pages.length+'</span>';$('displayRotate').textContent=settings.displayAuto?'Auto':'Manual';$('displayRotate').classList.toggle('active',!!settings.displayAuto);$('displayRotate').setAttribute('aria-pressed',String(!!settings.displayAuto))}
+ if(has){
+  const active=['active','finishing'].includes(f.state),flag=info.stale?['STALE','']:f.state==='waiting'?['WAITING','']:fmtFlag[f.flag]||['TIMING',''];const qual=f.kind!=='race';
+  setTrackAppearance(info.stale||!active?'NEUTRAL':f.flag,f.state==='finishing');
+  $('autoTitle').textContent=f.demo&&f.session.title?f.session.title:(f.session.circuit||f.session.country||'Grand Prix')+' · '+f.session.name;
+  $('autoFlag').className='flag '+(display?'display-flag ':'')+flag[1];$('autoFlag').textContent=flag[0];
+  $('autoReadoutLabel').textContent=qual?(f.phase?'PHASE':'SESSION'):'LAP';$('autoReadout').innerHTML=qual?(f.phase?'Q'+esc(f.phase):'TIMING'):(f.lap?esc(f.lap)+(f.totalLaps?' <small>/ '+esc(f.totalLaps)+'</small>':''):'—');
+  $('autoProgress').style.width=f.totalLaps&&f.lap?Math.min(100,100*f.lap/f.totalLaps)+'%':'0%';
+  if(f.state==='waiting'){$('autoStage').innerHTML=Date.parse(f.session.start)>Date.now()?autoNextCountdown(f.session).html:'<div class="display-empty"><strong>Awaiting session start</strong><p>Automatic timing will appear when the feed confirms activity.</p></div>';return}
+  if(!f.rows?.length){$('autoStage').innerHTML='<div class="display-empty">Awaiting driver timing records.</div>';return}
+  const pseudo={weather:f.weather?[f.weather]:[],events:f.events||[]},timeNow=f.elapsed||0;
+  const oldGrid=$('liveGrid'),scroll=oldGrid&&oldGrid.dataset?.session===String(f.session.id)?oldGrid.scrollTop||0:0;
+  $('autoStage').innerHTML=display?(displayPage==='team'?displayFocus(f.rows,qual,pseudo,timeNow):displayPage==='control'?displayControl(pseudo,timeNow):displayReplayBoard(f.rows,qual,f.state==='finishing',f.fastest,pseudo,timeNow)):autoDashboardTiming(f);
+  if(!display&&$('liveGrid')){$('liveGrid').dataset.session=String(f.session.id);$('liveGrid').scrollTop=scroll}
+ }else{
+  setTrackAppearance('NEUTRAL');$('autoTitle').textContent=autoState.demo?(autoState.demo.ended?'Test drive complete':'Awaiting demo session'):(display&&displayPage!=='countdown'?displayLabels[displayPage]:'Between races');
+  $('autoFlag').className='flag '+(display?'display-flag':'');$('autoFlag').textContent=autoState.demo?'DEMO':info.badge; $('autoReadoutLabel').textContent='MODE';$('autoReadout').textContent='AUTO';$('autoProgress').style.width='0%';
+  const c=autoNextCountdown(f?.next);
+  if(display){if(displayPage==='countdown')$('autoStage').innerHTML=c.html;else $('autoStage').innerHTML=displaySeasonBoard(d,displayPage)}
+  else $('autoStage').innerHTML='<div class="auto-idle-grid">'+c.html+'<section class="panel"><div class="panel-heading"><h2>Saved championship</h2><span class="helper">'+esc(d.standingsDate)+'</span></div>'+displaySeasonBoard(d,'drivers')+'</section></div>';
+ }
 }
 
 let lastTick=performance.now();
 async function changeMode(kind){
- const request=++loading;setTrackAppearance('NEUTRAL'); if(run[mode])run[mode].playing=false;mode=kind;settings.lastMode=kind;persistSettings();clearAlert(true);displayPage=kind==='season'?'countdown':'leaderboard';displayRotated=Date.now();
+ const request=++loading;abortRaceLoad();setTrackAppearance('NEUTRAL');if(mode==='auto')stopAuto(); if(run[mode])run[mode].playing=false;mode=kind;settings.lastMode=kind;persistSettings();clearAlert(true);displayPage=kind==='season'||kind==='auto'?'countdown':'leaderboard';displayRotated=Date.now();
  document.querySelectorAll('[data-mode]').forEach(b=>{b.classList.toggle('active',b.dataset.mode===mode);b.setAttribute('aria-current',b.dataset.mode===mode?'page':'false')});
- $('sourceBadge').textContent=mode==='season'?'SAVED SEASON DATA':'HISTORICAL REPLAY';
+ $('sourceBadge').textContent=mode==='auto'?'AUTO / LIVE':mode==='season'?'SAVED SEASON DATA':'HISTORICAL REPLAY';
  $('main').innerHTML='<div class="load-state">Loading '+(mode==='season'?'season':'recorded')+' data…</div>';
- try{await getData(kind);if(request!==loading)return;if(settings.display){displayLayout();renderDisplay()}else if(kind==='season'){seasonLayout();renderSeason()}else{replayLayout();renderReplay()}}catch(e){if(request===loading)$('main').innerHTML='<div class="load-state"><p>Could not load saved data.</p><button id="retry" class="primary">Retry</button><p class="muted">'+esc(e.message)+'</p></div>';if($('retry'))$('retry').onclick=()=>changeMode(kind)}
+ try{
+  if(kind==='auto'){await Promise.all([getData('season'),loadCatalog()]);if(request!==loading)return;data.auto={};autoLayout();startAuto();return;}
+  if(kind==='race'){
+   await loadCatalog();if(request!==loading)return;
+   const m=selectedRace();$('main').innerHTML=(settings.display?'':archivePicker('racePicker','Historical race'))+'<div class="load-state"><p>Loading '+esc(m.year+' '+m.title)+'…</p><p id="archiveProgress" role="status">Preparing recorded timing…</p></div>';if(!settings.display)bindArchivePicker('racePicker',()=>changeMode('race'));
+   const controller=new AbortController();raceLoadController=controller;
+   try{await getData('race',{signal:controller.signal,progress:message=>{if(request===loading&&$('archiveProgress'))$('archiveProgress').textContent=message}})}finally{if(raceLoadController===controller)raceLoadController=null}
+  }else await getData(kind);
+  if(request!==loading)return;if(settings.display){displayLayout();renderDisplay()}else if(kind==='season'){seasonLayout();renderSeason()}else{replayLayout();renderReplay()}
+ }catch(e){if(request!==loading)return;$('main').innerHTML=(kind==='race'&&!settings.display?archivePicker('racePicker','Historical race'):'')+'<div class="load-state"><p>Could not load '+(kind==='race'?'this recorded race':'saved data')+'.</p><button id="retry" class="primary">Retry</button><p class="muted">'+esc(e.message)+'</p></div>';if(kind==='race'&&!settings.display)bindArchivePicker('racePicker',()=>changeMode('race'));$('retry').onclick=()=>changeMode(kind)}
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>changeMode(b.dataset.mode));document.querySelector('.brand').onclick=e=>{e.preventDefault();changeMode('race')};
 function populateSettings(){
@@ -275,11 +473,11 @@ function populateSettings(){
 }
 $('settings').onclick=()=>{populateSettings();$('settingsDialog').showModal()};
 for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayRows','displayAuto','displaySeconds','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'].includes(id)?$(id).checked:['brightness','delay','displaySeconds','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','displaySeconds','team'].includes(id))displayRotated=Date.now();populateSettings();save()})}
-$('resetSettings').onclick=()=>{settings={...defaults,display:settings.display,lastMode:mode};displayRotated=Date.now();populateSettings();save()};
+$('resetSettings').onclick=()=>{settings={...defaults,display:settings.display,lastMode:mode,raceId:settings.raceId};displayRotated=Date.now();populateSettings();save()};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert('On iPad Safari, use Share → Add to Home Screen for full-screen display.')}catch{alert('Full screen is unavailable in this browser. Add Pit Wall to your Home Screen instead.')}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&run[mode]&&!$('settingsDialog').open&&!['BUTTON','INPUT','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('play')?.click()}});
 setInterval(()=>{const now=performance.now(),dt=Math.max(0,(now-lastTick)/1000);lastTick=now;if(run[mode]?.playing&&data[mode]){const r=run[mode];const before=replayTime(data[mode],r);r.t=Math.min(data[mode].duration+settings.delay,r.t+Math.min(dt,2)*r.speed);const after=replayTime(data[mode],r);if(r.t>=data[mode].duration+settings.delay)r.playing=false;processReplayAlerts(data[mode],before,after,mode);renderReplay()}if(alertExpires&&Date.now()>=alertExpires)clearAlert()},300);
-setInterval(()=>{applyBrightness();if(settings.display&&data[mode]){if(settings.displayAuto&&!$('settingsDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);else if(mode==='season'&&displayPage==='countdown')renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
-$('display').onclick=()=>toggleDisplay();
-populateSettings();applyBrightness();syncWake();updateDisplayToggle();changeMode(['race','qual','season'].includes(settings.lastMode)?settings.lastMode:'race');
+setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!$('settingsDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);else if(mode==='season'&&displayPage==='countdown')renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
+$('display').onclick=()=>toggleDisplay();$('unlockLive').onclick=()=>doLiveSetup('unlock');$('testLive').onclick=()=>doLiveSetup('test');$('lockLive').onclick=()=>doLiveSetup('lock');$('checkLive').onclick=()=>{liveSetupMessage('Checking configuration…');checkConfiguration(true).then(()=>liveSetupMessage('Configuration check complete.'))};
+populateSettings();applyBrightness();syncWake();updateDisplayToggle();changeMode(['race','qual','season','auto'].includes(settings.lastMode)?settings.lastMode:'race');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

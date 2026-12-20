@@ -127,3 +127,30 @@ body:is([data-track-state="amber"],[data-track-state="red"]) .display-metric sma
 body:is([data-track-state="amber"],[data-track-state="red"]) .display-order-head{color:var(--muted)}
 body[data-track-state="amber"] .flag.sc,body[data-track-state="amber"] .flag.yellow{background:#ffd352;color:#261b06;box-shadow:0 0 0 1px #fff0ad}
 body[data-track-state="red"] .flag.red{background:#ff4e5b;color:#21090d;box-shadow:0 0 0 1px #ffb5bc}
+
+/* v1.2 private automatic timing / season dashboard. */
+.auto-stage{display:flex;flex:1;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.auto-notice{padding:10px 13px;background:#182331;border:1px solid var(--line);color:#c8d5e3;font-size:12px;font-weight:750;border-radius:8px;line-height:1.4}
+.auto-notice.warning{border-color:#9b642c;color:#ffd7a1;background:#302313}
+.auto-dashboard-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:10px}
+.auto-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.auto-idle-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,1fr);gap:12px;flex:1;min-height:0}
+.auto-idle-grid .display-countdown{min-height:265px}.auto-idle-grid .display-countdown-grid strong{font-size:clamp(24px,4.5vw,70px)}.auto-idle-grid .display-season-order{border:0;border-radius:0;min-height:240px}.auto-idle-grid .display-season-row{font-size:clamp(15px,2vw,26px)}
+.auto-shell #autoMeta{white-space:normal;overflow-wrap:anywhere;font-size:clamp(9px,1.05vw,12px)}
+.auto-shell #autoReadout{font-size:clamp(22px,3.5vw,52px)}
+.auto-shell #autoFlag{white-space:normal;text-align:center;max-width:145px}
+.auto-shell .display-bar{gap:8px}.auto-shell .auto-actions{justify-content:flex-end}
+#liveSetupDialog input[type="password"]{width:100%;min-height:42px;background:#19222e;border:1px solid var(--line);border-radius:7px;color:var(--text);padding:9px 11px}
+#liveSetupFeedback{color:#d8e3ef;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:760px){.auto-idle-grid{grid-template-columns:1fr}.auto-idle-grid .display-countdown{min-height:235px}.auto-idle-grid .display-season-order{min-height:250px}.auto-shell .display-header{gap:8px}.auto-shell .display-bar{flex-wrap:wrap}.auto-shell .auto-actions{justify-content:center}.display-mode .topbar{flex-wrap:wrap}.display-mode .topbar nav{flex:1;min-width:0}}
+@media(max-width:650px){.display-mode .topbar nav{flex-basis:100%}.auto-shell .auto-actions{width:100%}.auto-shell .display-view-controls{width:100%;justify-content:center}.auto-shell #autoFlag{max-width:90px}.topbar nav .mode{padding-left:6px;padding-right:6px;font-size:11px}.auto-idle-grid .display-countdown-grid strong{font-size:clamp(28px,7vw,45px)}}
+
+/* v1.3: full-field dashboard, fixed-size dedicated display. */
+.archive-picker{display:flex;align-items:center;gap:10px;max-width:100%;margin:0 0 2px;color:var(--muted);font-size:12px;font-weight:800}
+.archive-picker>span{white-space:nowrap}.archive-picker select{min-width:0;max-width:min(100%,470px);width:clamp(235px,36vw,460px);background:var(--panel,#17212c);border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:var(--text);font-weight:700;text-overflow:ellipsis}
+.grid-scroll{max-height:clamp(270px,55vh,530px);overflow-y:auto;overscroll-behavior-y:contain;scrollbar-color:#526177 #18212c;scrollbar-width:thin;touch-action:pan-y;min-width:0}
+.grid-scroll .leaderboard{border-collapse:separate;border-spacing:0}.grid-scroll .leaderboard thead th{position:sticky;top:0;z-index:2;background:#202b39;box-shadow:0 1px 0 var(--line)}
+body:is([data-track-state="amber"],[data-track-state="red"]) .grid-scroll .leaderboard thead th{background:var(--track-panel)}
+.grid-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.board-grid>section{min-width:0}
+@media(max-width:650px){.archive-picker{align-items:stretch;flex-direction:column;gap:5px}.archive-picker select{width:100%;max-width:100%}.grid-scroll{max-height:clamp(310px,58vh,520px)}}
+.archive-picker .archive-error{color:#ffcc7d;white-space:normal;font-weight:500;font-size:11px}

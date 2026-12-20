@@ -9,19 +9,19 @@
 <div class="app" id="app">
 <header class="topbar">
  <a class="brand" href="#" aria-label="Pit Wall home"><span class="brand-mark"><i></i><i></i><i></i></span><span>PIT<span class="accent">WALL</span><small> RACE DASHBOARD</small></span></a>
- <nav aria-label="Display mode"><button data-mode="race" class="mode active">Race replay</button><button data-mode="qual" class="mode">Qualifying</button><button data-mode="season" class="mode">Season</button></nav>
+ <nav aria-label="Display mode"><button data-mode="race" class="mode active">Race replay</button><button data-mode="qual" class="mode">Qualifying</button><button data-mode="season" class="mode">Season</button><button data-mode="auto" class="mode">Auto / Live</button></nav>
  <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.1.1 · No live connection</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.3.0 · Independent timing</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
  <div class="dialog-head"><div><p class="eyebrow">DISPLAY SETTINGS</p><h2>Make it yours.</h2></div><button value="close" class="icon-button" aria-label="Close settings">×</button></div>
- <label>Leaderboard rows<select id="rows"><option value="5">Top 5</option><option value="10">Top 10</option><option value="20">Full grid</option></select></label>
+ <label>Season table rows<select id="rows"><option value="5">Top 5</option><option value="10">Top 10</option><option value="30">Full grid</option></select></label>
  <label>Favourite team<select id="team"><option value="McLaren">McLaren</option><option value="Ferrari">Ferrari</option><option value="Mercedes">Mercedes</option><option value="Red Bull Racing">Red Bull Racing</option><option value="Williams">Williams</option><option value="none">None</option></select></label>
  <label>Screen brightness <span id="brightValue"></span><input id="brightness" type="range" min="40" max="100" step="5"></label>
- <label>Replay display delay <span id="delayValue"></span><input id="delay" type="range" min="0" max="120" step="5"><small>Offsets the displayed timing relative to replay playback. Also intended for future live broadcasts.</small></label>
+ <label>Timing display delay <span id="delayValue"></span><input id="delay" type="range" min="0" max="120" step="5"><small>Offsets replay timing or buffers live snapshots to help prevent broadcast spoilers.</small></label>
  <label class="check-label"><input type="checkbox" id="keepAwake"> Keep screen awake while open <small>Where supported by your browser.</small></label>
  <label class="check-label"><input type="checkbox" id="autoScroll"> Rotate season screens automatically</label>
  <section class="settings-group">
@@ -38,11 +38,28 @@
   <label>Night brightness <span id="nightValue"></span><input id="nightBrightness" type="range" min="15" max="100" step="5"><small>Uses the device's local clock and dims the app, not hardware backlighting. Equal start and end times disable scheduling.</small></label>
   <small id="brightnessStatus"></small>
  </section>
- <div class="notice"><strong>Live timing is not connected.</strong> v1.1 includes actual recorded 2025 Silverstone race and qualifying data and a dated 2027 calendar / 2026 standings snapshot. No subscription or API key needed for replay.</div>
+ <div class="notice"><strong>Live timing is optional.</strong> Auto / Live requires a configured OpenF1 account for live access. Replay and the saved season calendar remain free. Your delay setting is applied to the live buffer as well.</div>
  <div class="dialog-actions"><button id="resetSettings" class="secondary" type="button">Reset settings</button><button value="close" class="primary">Done</button></div>
 </form>
 </dialog>
+<dialog id="liveSetupDialog">
+ <form method="dialog" class="settings-form">
+ <div class="dialog-head"><div><p class="eyebrow">AUTO / LIVE</p><h2>Live connection</h2></div><button value="close" class="icon-button" aria-label="Close live setup">×</button></div>
+ <div class="notice" id="liveSetupStatus">Checking server configuration…</div>
+ <div class="settings-group">
+ <h3>Private display access</h3>
+ <label>Display access key<input id="displayKey" type="password" autocomplete="off" placeholder="Key you set in Vercel"></label>
+ <button type="button" class="primary" id="unlockLive">Unlock display</button>
+ <button type="button" class="secondary" id="testLive">Test OpenF1 connection</button>
+ <button type="button" class="secondary" id="lockLive">Lock this display</button>
+ <small id="liveSetupFeedback" role="status"></small>
+ </div>
+ <div class="notice"><strong>Setup in Vercel</strong><br>Set OPENF1_USERNAME, OPENF1_PASSWORD and a private PITWALL_ACCESS_KEY (at least 16 characters) as server-side Environment Variables, then redeploy. Never commit them to GitHub. <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1 live access</a> is a paid service; the offline demo needs no account.</div>
+ <div class="dialog-actions"><button type="button" id="checkLive" class="secondary">Recheck configuration</button><button value="close" class="primary">Done</button></div>
+ </form>
+</dialog>
 <div id="raceAlert" class="race-alert" role="status" aria-live="polite" hidden></div>
 <div id="dim"></div>
+<script src="archive.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>
