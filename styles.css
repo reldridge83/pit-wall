@@ -154,3 +154,21 @@ body:is([data-track-state="amber"],[data-track-state="red"]) .grid-scroll .leade
 .grid-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.board-grid>section{min-width:0}
 @media(max-width:650px){.archive-picker{align-items:stretch;flex-direction:column;gap:5px}.archive-picker select{width:100%;max-width:100%}.grid-scroll{max-height:clamp(310px,58vh,520px)}}
 .archive-picker .archive-error{color:#ffcc7d;white-space:normal;font-weight:500;font-size:11px}
+
+/* v1.3.2 — three dashboard panels: team/timing, conditions, race control. */
+.focus-fastest{border-top:1px solid var(--line);padding-top:9px}
+.focus-fastest-label{font-size:11px;font-weight:750;color:var(--muted);padding:0 15px;letter-spacing:.2px}
+.focus-fastest .fastest-content{padding-top:4px}
+.weather-panel .metric{min-width:0}
+.weather-panel .metric .small{font-size:clamp(13px,1.25vw,17px);white-space:normal}
+@media(max-width:650px){.side{grid-template-columns:1fr}.side>section{grid-column:1/-1}}
+
+/* v1.3.3 — dashboard follow selector and compact timing cards */
+.follow-button{border:1px solid var(--line);border-radius:7px;background:#202a36;color:var(--text);font-size:12px;font-weight:800;padding:6px 9px;white-space:nowrap}
+.follow-caption{padding:7px 15px 1px;color:var(--muted);font-size:11px;font-weight:700}
+.timing-summary .panel-heading h2{overflow-wrap:anywhere;min-width:0}
+.follow-form select{width:100%;min-width:0;background:#19222e;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:11px;font-size:14px}
+.follow-driver-fields{display:grid;gap:14px}
+.follow-form [hidden]{display:none!important}
+.follow-error{color:#ffcc7d;font-size:12px;line-height:1.3}
+.follow-error:empty{display:none}

@@ -13,7 +13,7 @@
  <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.3.0 · Independent timing</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.3.3 · Independent timing</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
@@ -41,6 +41,19 @@
  <div class="notice"><strong>Live timing is optional.</strong> Auto / Live requires a configured OpenF1 account for live access. Replay and the saved season calendar remain free. Your delay setting is applied to the live buffer as well.</div>
  <div class="dialog-actions"><button id="resetSettings" class="secondary" type="button">Reset settings</button><button value="close" class="primary">Done</button></div>
 </form>
+</dialog>
+<dialog id="followDialog" aria-labelledby="followTitle">
+ <div class="settings-form follow-form">
+  <div class="dialog-head"><div><p class="eyebrow">DASHBOARD</p><h2 id="followTitle">Who to follow</h2></div></div>
+  <label>Follow<select id="followMode"></select></label>
+  <label id="followTeamField" hidden>Team<select id="followTeam"></select></label>
+  <div id="followDriversField" class="follow-driver-fields" hidden>
+   <label>Driver 1<select id="followDriver1"></select></label>
+   <label>Driver 2 (optional)<select id="followDriver2"></select></label>
+  </div>
+  <small class="follow-error" id="followError" role="status"></small>
+  <div class="dialog-actions"><button id="followCancel" type="button" class="secondary">Cancel</button><button id="followApply" type="button" class="primary">Follow</button></div>
+ </div>
 </dialog>
 <dialog id="liveSetupDialog">
  <form method="dialog" class="settings-form">

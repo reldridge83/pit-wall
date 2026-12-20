@@ -6,7 +6,7 @@ const time=s=>{s=Math.max(0,Math.floor(s));return [Math.floor(s/3600),Math.floor
 const lapTime=s=>finite(s)?Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0'):'—';
 const gap=v=>typeof v==='string'?v:finite(v)?(v===0?'0.000':'+'+Math.abs(v).toFixed(3)):'—';
 const actualDate=x=>new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(x));
-const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayRows:'5',displayAuto:true,displaySeconds:15,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,lastMode:'race',raceId:9947};
+const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayRows:'5',displayAuto:true,displaySeconds:15,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,lastMode:'race',raceId:9947,followMode:'favourite',followTeam:'',followDrivers:[]};
 let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('pitwall-v1-settings')||'{}')}}catch{}
 if(settings.rows==='20')settings.rows='30';
 let displayPage='leaderboard',displayRotated=Date.now(),alertExpires=0,alertPriority=0,lastPositionAlert=0;
@@ -24,18 +24,20 @@ function setTrackAppearance(status,finished=false){const next=trackAppearance(st
 
 const isFav=d=>settings.team!=='none'&&d.team===settings.team;
 const originalRace={id:9947,year:2025,title:'British Grand Prix',circuit:'Silverstone',country:'United Kingdom',date:'2025-07-06T14:00:00Z',group:'Selected classics',file:'data/race.json'};
-let raceLoadController=null,catalogError=false;
-function raceCatalog(){return data.archive?.races?.length?data.archive.races:[originalRace]}
+/* Built-in race catalogue generated from data/archive.json. It must not require a separate HTTP request. */
+const bundledRaceCatalog=[{"id":11234,"year":2026,"title":"Australian Grand Prix","circuit":"Melbourne","country":"Australia","date":"2026-03-08T04:00:00+00:00","group":"2026 season"},{"id":11245,"year":2026,"title":"Chinese Grand Prix","circuit":"Shanghai","country":"China","date":"2026-03-15T07:00:00+00:00","group":"2026 season"},{"id":11253,"year":2026,"title":"Japanese Grand Prix","circuit":"Suzuka","country":"Japan","date":"2026-03-29T05:00:00+00:00","group":"2026 season"},{"id":11280,"year":2026,"title":"Miami Grand Prix","circuit":"Miami","country":"United States","date":"2026-05-03T17:00:00+00:00","group":"2026 season"},{"id":11291,"year":2026,"title":"Canadian Grand Prix","circuit":"Montreal","country":"Canada","date":"2026-05-24T20:00:00+00:00","group":"2026 season"},{"id":11299,"year":2026,"title":"Monaco Grand Prix","circuit":"Monte Carlo","country":"Monaco","date":"2026-06-07T13:00:00+00:00","group":"2026 season"},{"id":11307,"year":2026,"title":"Barcelona Grand Prix","circuit":"Catalunya","country":"Spain","date":"2026-06-14T13:00:00+00:00","group":"2026 season"},{"id":11315,"year":2026,"title":"Austrian Grand Prix","circuit":"Spielberg","country":"Austria","date":"2026-06-28T13:00:00+00:00","group":"2026 season"},{"id":11326,"year":2026,"title":"British Grand Prix","circuit":"Silverstone","country":"United Kingdom","date":"2026-07-05T14:00:00+00:00","group":"2026 season","file":"data/replays/11326.json"},{"id":11334,"year":2026,"title":"Belgian Grand Prix","circuit":"Spa-Francorchamps","country":"Belgium","date":"2026-07-19T13:00:00+00:00","group":"2026 season"},{"id":11342,"year":2026,"title":"Hungarian Grand Prix","circuit":"Hungaroring","country":"Hungary","date":"2026-07-26T13:00:00+00:00","group":"2026 season"},{"id":11353,"year":2026,"title":"Dutch Grand Prix","circuit":"Zandvoort","country":"Netherlands","date":"2026-08-23T13:00:00+00:00","group":"2026 season"},{"id":11361,"year":2026,"title":"Italian Grand Prix","circuit":"Monza","country":"Italy","date":"2026-09-06T13:00:00+00:00","group":"2026 season"},{"id":11369,"year":2026,"title":"Spanish Grand Prix","circuit":"Madring","country":"Spain","date":"2026-09-13T13:00:00+00:00","group":"2026 season"},{"id":11377,"year":2026,"title":"Azerbaijan Grand Prix","circuit":"Baku","country":"Azerbaijan","date":"2026-09-26T11:00:00+00:00","group":"2026 season"},{"id":11731,"year":2026,"title":"Bahrain Grand Prix (Malaysia)","circuit":"Kuala Lumpur","country":"Bahrain","date":"2026-10-04T07:00:00+00:00","group":"2026 season"},{"id":11388,"year":2026,"title":"Singapore Grand Prix","circuit":"Singapore","country":"Singapore","date":"2026-10-11T12:00:00+00:00","group":"2026 season"},{"id":11396,"year":2026,"title":"United States Grand Prix","circuit":"Austin","country":"United States","date":"2026-10-25T20:00:00+00:00","group":"2026 season"},{"id":11404,"year":2026,"title":"Mexico City Grand Prix","circuit":"Mexico City","country":"Mexico","date":"2026-11-01T20:00:00+00:00","group":"2026 season"},{"id":11412,"year":2026,"title":"São Paulo Grand Prix","circuit":"Interlagos","country":"Brazil","date":"2026-11-08T17:00:00+00:00","group":"2026 season"},{"id":11420,"year":2026,"title":"Las Vegas Grand Prix","circuit":"Las Vegas","country":"United States","date":"2026-11-22T04:00:00+00:00","group":"2026 season"},{"id":11428,"year":2026,"title":"Qatar Grand Prix","circuit":"Lusail","country":"Qatar","date":"2026-11-29T16:00:00+00:00","group":"2026 season"},{"id":11436,"year":2026,"title":"Abu Dhabi Grand Prix","circuit":"Yas Marina Circuit","country":"United Arab Emirates","date":"2026-12-06T13:00:00+00:00","group":"2026 season"},{"id":9165,"year":2023,"title":"Singapore Grand Prix","circuit":"Singapore","country":"Singapore","date":"2023-09-17T12:00:00+00:00","group":"Selected classics"},{"id":9507,"year":2024,"title":"Miami Grand Prix","circuit":"Miami","country":"United States","date":"2024-05-05T20:00:00+00:00","group":"Selected classics"},{"id":9558,"year":2024,"title":"British Grand Prix","circuit":"Silverstone","country":"United Kingdom","date":"2024-07-07T14:00:00+00:00","group":"Selected classics"},{"id":9636,"year":2024,"title":"São Paulo Grand Prix","circuit":"Interlagos","country":"Brazil","date":"2024-11-03T15:30:00+00:00","group":"Selected classics","file":"data/replays/9636.json"},{"id":9693,"year":2025,"title":"Australian Grand Prix","circuit":"Melbourne","country":"Australia","date":"2025-03-16T04:00:00+00:00","group":"Selected classics"},{"id":9947,"year":2025,"title":"British Grand Prix","circuit":"Silverstone","country":"United Kingdom","date":"2025-07-06T14:00:00+00:00","group":"Selected classics","file":"data/race.json"},{"id":9839,"year":2025,"title":"Abu Dhabi Grand Prix","circuit":"Yas Marina Circuit","country":"United Arab Emirates","date":"2025-12-07T13:00:00+00:00","group":"Selected classics"}];
+let raceLoadController=null;
+function raceCatalog(){return bundledRaceCatalog}
 function selectedRace(){return raceCatalog().find(x=>x.id===Number(settings.raceId))||originalRace}
 function replayMeta(d){return d?.meta||{...originalRace,date:d?.officialStart||originalRace.date}}
 function replayDate(meta){return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(meta.date)).toUpperCase()}
-function archivePicker(id,label){const choices=raceCatalog();return '<label class="archive-picker" for="'+id+'"><span>'+esc(label)+'</span><select id="'+id+'" aria-label="'+esc(label)+'">'+['2026 season','Selected classics'].map(g=>'<optgroup label="'+g+'">'+choices.filter(m=>m.group===g).map(m=>'<option value="'+m.id+'" '+(m.id===selectedRace().id?'selected':'')+'>'+esc(m.year+' · '+m.title+(m.file?' · Offline':''))+'</option>').join('')+'</optgroup>').join('')+'</select>'+(catalogError?'<small class="archive-error">Archive list unavailable · check data/archive.json or reload online.</small>':'')+'</label>'}
+function archivePicker(id,label){const choices=raceCatalog();return '<label class="archive-picker" for="'+id+'"><span>'+esc(label)+'</span><select id="'+id+'" aria-label="'+esc(label)+'">'+['2026 season','Selected classics'].map(g=>'<optgroup label="'+g+'">'+choices.filter(m=>m.group===g).map(m=>'<option value="'+m.id+'" '+(m.id===selectedRace().id?'selected':'')+'>'+esc(m.year+' · '+m.title+(m.file?' · Offline':''))+'</option>').join('')+'</optgroup>').join('')+'</select>'+'</label>'}
 function bindArchivePicker(id,onchange){const el=$(id);if(el){el.value=String(selectedRace().id);el.onchange=()=>{const m=raceCatalog().find(x=>x.id===Number(el.value));if(m&&m.id!==selectedRace().id){settings.raceId=m.id;persistSettings();if(data.race?.sessionKey!==m.id){delete data.race;run.race={t:0,playing:false,speed:run.race.speed}}onchange?.()}}}}
 function abortRaceLoad(){raceLoadController?.abort();raceLoadController=null}
 async function getData(kind,options={}){
  if(kind==='race'){const m=selectedRace();if(data.race?.sessionKey===m.id)return data.race;if(data.race){run.race={t:0,playing:false,speed:run.race.speed};delete data.race;}const d=await PitWallArchive.load(m,options);if(!options.signal?.aborted&&selectedRace().id===m.id)data.race=d;return d}
  if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');return data[kind]=await r.json()}
-async function loadCatalog(){try{await getData('archive');catalogError=false;if(!raceCatalog().some(x=>x.id===Number(settings.raceId))){settings.raceId=9947;persistSettings()}}catch{catalogError=true}}
+function loadCatalog(){if(!raceCatalog().some(x=>x.id===Number(settings.raceId))){settings.raceId=9947;persistSettings()}}
 
 function persistSettings(){try{localStorage.setItem('pitwall-v1-settings',JSON.stringify(settings))}catch{}}
 function save(){persistSettings();applyBrightness();if(!settings.raceAlerts)clearAlert();if(mode==='auto'){selectAutoFrame();renderAuto()}else if(settings.display){ensureDisplayPage();renderDisplay()}else if(mode==='season')renderSeason();else if(data[mode])renderReplay();syncWake()}
@@ -92,10 +94,72 @@ function qualRows(d,t){
  const fastest=(final?rows.filter(x=>x.position<=10):rows).filter(x=>finite(x.best)).sort((a,b)=>a.best-b.best)[0];rows.forEach(x=>{const r=resultMap.get(x.n);x.gap=final?r?.gap_to_leader?.filter(v=>finite(v)||typeof v==='string').at(-1):(finite(x.best)&&fastest?x.best-fastest.best:null)});
  return {rows,phase:q,fastest,final};
 }
-function focusPanel(rows,qual){
- if(settings.team==='none')return '';
- const f=rows.filter(isFav);if(!f.length)return panel(esc(settings.team),'TEAM FOCUS','<div class="empty">No drivers in this phase.</div>','focus-card');
- return panel(esc(settings.team),'TEAM FOCUS','<div class="focus-content">'+f.slice(0,2).map(x=>'<div class="focus-driver"><div class="name" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+' <span class="driver-number">#'+x.n+'</span></div><div class="focus-position">'+(x.position&&x.position<99?'P'+x.position:'—')+'</div><div class="focus-gap">'+esc(qual?lapTime(x.best):x.status|| (x.position===1?'LEADER':gap(x.gap)))+'</div><div class="focus-extra">'+(qual?'Best lap':(x.st?esc(x.st[2])+' · ':'')+(x.pit??'—')+' pit '+(x.pit===1?'stop':'stops'))+'</div></div>').join('')+'</div>','focus-card');
+function fastestLapContent(fastest){
+ return '<div class="fastest-content"><span>'+esc(fastest?.code||'No completed lap')+'</span><strong>'+lapTime(fastest?.best)+'</strong></div>';
+}
+/* Dashboard focus is independent of the global favourite team (alerts and dedicated Display). */
+function followMode(){return ['favourite','team','drivers'].includes(settings.followMode)?settings.followMode:'favourite'}
+function followTeam(){return followMode()==='team'?settings.followTeam:settings.team}
+function followDrivers(){return Array.isArray(settings.followDrivers)?[...new Set(settings.followDrivers.filter(x=>typeof x==='string'&&x))].slice(0,2):[]}
+function isDashboardFollowed(row){return followMode()==='drivers'?followDrivers().includes(row.code):!!followTeam()&&followTeam()!=='none'&&row.team===followTeam()}
+function followRoster(){return (mode==='auto'?autoState.frame?.rows:data[mode]?.drivers)||[]}
+function optionList(items,selected,emptyLabel){
+ const options=items.slice();
+ if(selected&&!options.some(x=>x.value===selected))options.unshift({value:selected,label:selected+' (not in this session)'});
+ return (emptyLabel?'<option value="">'+esc(emptyLabel)+'</option>':'')+options.map(x=>'<option value="'+esc(x.value)+'"'+(x.value===selected?' selected':'')+'>'+esc(x.label)+'</option>').join('');
+}
+function openFollowDialog(){
+ const roster=followRoster(),teams=[...new Set(roster.map(x=>x.team).filter(Boolean))].sort().map(t=>({value:t,label:t}));
+ const drivers=[...new Map(roster.filter(x=>x.code).map(x=>[x.code,x])).values()].sort((a,b)=>(a.name||a.code).localeCompare(b.name||b.code)).map(x=>({value:x.code,label:(x.name||x.code)+' · '+x.team}));
+ const selectedTeam=settings.followTeam||(teams.some(x=>x.value===settings.team)?settings.team:teams[0]?.value)||'';
+ const [d1='',d2='']=followDrivers();
+ $('followMode').innerHTML='<option value="favourite">Favourite team'+(settings.team!=='none'?' ('+esc(settings.team)+')':' (none)')+'</option><option value="team">Choose a team</option><option value="drivers">Choose individual drivers</option>';
+ $('followMode').value=followMode();
+ $('followTeam').innerHTML=optionList(teams,selectedTeam,'Select a team');$('followTeam').value=selectedTeam;
+ $('followDriver1').innerHTML=optionList(drivers,d1,'Select a driver');$('followDriver1').value=d1;
+ $('followDriver2').innerHTML=optionList(drivers,d2,'None');$('followDriver2').value=d2;
+ $('followError').textContent='';updateFollowFields();$('followDialog').showModal();
+}
+function updateFollowFields(){
+ const mode=$('followMode').value;
+ $('followTeamField').hidden=mode!=='team';$('followDriversField').hidden=mode!=='drivers';
+ $('followError').textContent='';
+}
+function applyFollowSelection(){
+ const selected=$('followMode').value,team=$('followTeam').value,drivers=[$('followDriver1').value,$('followDriver2').value].filter(Boolean);
+ if(!['favourite','team','drivers'].includes(selected))return;
+ if(selected==='team'&&!team){$('followError').textContent='Select a team to follow.';return;}
+ if(selected==='drivers'&&(!drivers.length||new Set(drivers).size!==drivers.length)){$('followError').textContent=!drivers.length?'Select at least one driver.':'Choose two different drivers, or leave the second selection empty.';return;}
+ settings.followMode=selected;
+ if(selected==='team')settings.followTeam=team;
+ if(selected==='drivers')settings.followDrivers=drivers;
+ $('followDialog').close();save();$('followPicker')?.focus?.({preventScroll:true});
+}
+function focusDriverCard(x,qual){
+ return '<div class="focus-driver"><div class="name" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+' <span class="driver-number">#'+esc(x.n)+'</span></div><div class="focus-position">'+(x.position&&x.position<99?'P'+x.position:'—')+'</div><div class="focus-gap">'+esc(qual?lapTime(x.best):x.status|| (x.position===1?'LEADER':gap(x.gap)))+'</div><div class="focus-extra">'+(qual?'Best lap':(x.st?esc(x.st[2])+' · ':'')+(x.pit??'—')+' pit '+(x.pit===1?'stop':'stops'))+'</div></div>';
+}
+function missingFocusDriver(code){return '<div class="focus-driver"><div class="name">'+esc(code)+'</div><div class="focus-position">—</div><div class="focus-extra">No timing in this phase</div></div>'}
+function timingSummaryPanel(rows,qual,fastest,fastestTitle='Fastest completed lap'){
+ const fast=fastestLapContent(fastest),type=followMode(),team=followTeam(),codes=followDrivers();
+ const button='<button type="button" id="followPicker" class="follow-button" aria-label="Choose drivers or team to follow" aria-haspopup="dialog">Follow ▾</button>';
+ if(type!=='drivers'&&(!team||team==='none'))return panel(esc(fastestTitle),button,fast,'timing-summary');
+ let cards,title,description;
+ if(type==='drivers'){
+  cards=codes.map(code=>{const row=rows.find(x=>x.code===code);return row?focusDriverCard(row,qual):missingFocusDriver(code)});
+  title=codes.length?codes.join(' + '):'Driver focus';description='Selected drivers';
+ }else{
+  cards=rows.filter(isDashboardFollowed).slice(0,2).map(row=>focusDriverCard(row,qual));
+  title=team;description=type==='favourite'?'Favourite team':'Selected team';
+ }
+ const focus='<div class="follow-caption">'+esc(description)+'</div>'+(cards.length?'<div class="focus-content">'+cards.join('')+'</div>':'<div class="empty">No drivers available in this phase.</div>');
+ return panel(esc(title),button,focus+'<div class="focus-fastest"><div class="focus-fastest-label">'+esc(fastestTitle)+'</div>'+fast+'</div>','focus-card timing-summary');
+}
+function bindFollowPicker(restoreFocus=false){
+ const picker=$('followPicker');if(picker){picker.onclick=openFollowDialog;if(restoreFocus)picker.focus?.({preventScroll:true})}
+}
+function weatherPanel(w,helper){
+ const metric=(label,value,small=false)=>'<div class="metric"><div class="label">'+label+'</div><div class="value '+(small?'small':'')+'">'+esc(value)+'</div></div>';
+ return panel('Track conditions',helper,'<div class="track-content">'+metric('Air',w&&finite(w[1])?Math.round(w[1])+'°C':'—')+metric('Track',w&&finite(w[2])?Math.round(w[2])+'°C':'—')+metric('Conditions',w&&w[3]!=null?(w[3]?'Rain':'No rain'):'—',true)+'</div>','weather-panel');
 }
 function renderReplay(){
  if(settings.display){renderDisplay();return}
@@ -109,17 +173,16 @@ function renderReplay(){
  $('leaderNote').textContent=(final?'Published result':qual?'Completed laps':'Recorded gaps')+' · '+rows.length+' drivers'+(rows.length>10?' · scroll for full field':'');
  let heads=qual?'<th>POS</th><th>DRIVER</th><th>BEST LAP</th><th>GAP</th>':'<th>POS</th><th>DRIVER</th><th>GAP</th><th class="interval-col">INT.</th><th>TYRE</th><th>PITS</th>';
  let rowHtml=rows.map((x,i)=>{
-  let classes=[isFav(x)?'fav':'',qual&&!final&&((phase===1&&i===15)||(phase===2&&i===10))?'elimination':''].join(' ');
+  let classes=[isDashboardFollowed(x)?'fav':'',qual&&!final&&((phase===1&&i===15)||(phase===2&&i===10))?'elimination':''].join(' ');
   let cells=qual?'<td class="'+(fastest?.n===x.n?'best':'')+'">'+lapTime(x.best)+'</td><td>'+ esc(i===0&&finite(x.best)?'—':gap(x.gap))+'</td>':'<td>'+esc(x.status||(x.position===1?'LEADER':gap(x.gap)))+'</td><td class="interval-col muted">'+(x.position===1||final?'—':esc(gap(x.interval)))+'</td><td>'+tire(x.st,x.lap)+'</td><td>'+x.pit+'</td>';
   return '<tr class="'+classes+'"><td class="pos">'+(x.position&&x.position<99?x.position:'—')+'</td><td>'+driverCell(x)+'</td>'+cells+'</tr>';
  }).join('');
  const scroll=$('board').scrollTop||0;$('board').innerHTML='<table class="leaderboard"><thead><tr>'+heads+'</tr></thead><tbody>'+rowHtml+'</tbody></table>';$('board').scrollTop=scroll;
- const weather=last(d.weather,t);const metric=(label,value,small=false)=>'<div class="metric"><div class="label">'+label+'</div><div class="value '+(small?'small':'')+'">'+value+'</div></div>';
- const track=panel('Track conditions','AT '+time(t),'<div class="track-content">'+metric('Air',weather&&finite(weather[1])?Math.round(weather[1])+'°':'—')+metric('Track',weather&&finite(weather[2])?Math.round(weather[2])+'°':'—')+metric('Rain',weather&&weather[3]!=null?(weather[3]?'WET':'DRY'):'—',true)+'</div>');
- const fast=panel(qual?'Fastest in Q'+phase:'Fastest completed lap','', '<div class="fastest-content"><span>'+ (fastest?esc(fastest.code):'No completed lap')+'</span><strong>'+lapTime(fastest?.best)+'</strong></div>');
+ const track=weatherPanel(last(d.weather,t),'AT '+time(t));
+ const summary=timingSummaryPanel(rows,qual,fastest,qual?'Fastest in Q'+phase:'Fastest completed lap');
  let events=d.events.filter(x=>x[0]<=t).slice(-4).reverse();
  const control=panel('Race control','LATEST MESSAGES',events.length?'<ul class="control-list">'+events.map(x=>'<li><time>'+time(x[0]).slice(3)+'</time><span class="notice-text">'+esc(x[1])+'</span></li>').join('')+'</ul>':'<div class="empty">Awaiting race-control messages.</div>','race-control');
- $('side').innerHTML=focusPanel(rows,qual)+track+fast+control;
+ const restoreFollowFocus=document.activeElement?.id==='followPicker';$('side').innerHTML=summary+track+control;bindFollowPicker(restoreFollowFocus);
  $('play').textContent=r.playing?'Ⅱ Pause':r.t>=d.duration+settings.delay?'↺ Replay':'▶ Play';$('seek').max=d.duration+settings.delay;$('seek').value=Math.floor(r.t);$('elapsed').textContent=time(t);$('total').textContent=time(d.duration);
 }
 function seasonLayout(){
@@ -406,13 +469,12 @@ function autoInfo(){
  if(f.state==='waiting')return {badge:'WAITING',note:'Scheduled session detected · awaiting confirmed timing activity.',stale:false};
  return {badge:Number(settings.delay)>0?'DELAYED LIVE':'LIVE TIMING',note:'OpenF1 · '+(settings.delay?settings.delay+'s broadcast buffer · ':'')+'~15s polling'+(f.missing?.length?' · partial data: '+f.missing.join(', '):''),stale:false};
 }
-function liveWeather(w){const metric=(l,v)=>'<div class="metric"><div class="label">'+l+'</div><div class="value">'+esc(v)+'</div></div>';return panel('Track conditions','OPENF1','<div class="track-content">'+metric('Air',w&&finite(w[1])?Math.round(w[1])+'°':'—')+metric('Track',w&&finite(w[2])?Math.round(w[2])+'°':'—')+metric('Rain',w&&w[3]!=null?(w[3]?'WET':'DRY'):'—')+'</div>')}
 function autoDashboardTiming(f){
  const qual=f.kind!=='race',rows=f.rows||[];
  const heads=qual?'<th>POS</th><th>DRIVER</th><th>BEST LAP</th><th>GAP</th>':'<th>POS</th><th>DRIVER</th><th>GAP</th><th class="interval-col">INT.</th><th>TYRE</th><th>PITS</th>';
- const body=rows.map(x=>'<tr class="'+(isFav(x)?'fav':'')+'"><td class="pos">'+displayPos(x)+'</td><td>'+driverCell(x)+'</td>'+(qual?'<td>'+lapTime(x.best)+'</td><td>'+esc(x.position===1?'—':gap(x.gap))+'</td>':'<td>'+esc(x.position===1?'LEADER':gap(x.gap))+'</td><td class="interval-col muted">'+esc(x.position===1?'—':gap(x.interval))+'</td><td>'+displayTyre(x.st,x.lap||1)+'</td><td>'+esc(x.pit??'—')+'</td>')+'</tr>').join('');
+ const body=rows.map(x=>'<tr class="'+(isDashboardFollowed(x)?'fav':'')+'"><td class="pos">'+displayPos(x)+'</td><td>'+driverCell(x)+'</td>'+(qual?'<td>'+lapTime(x.best)+'</td><td>'+esc(x.position===1?'—':gap(x.gap))+'</td>':'<td>'+esc(x.position===1?'LEADER':gap(x.gap))+'</td><td class="interval-col muted">'+esc(x.position===1?'—':gap(x.interval))+'</td><td>'+displayTyre(x.st,x.lap||1)+'</td><td>'+esc(x.pit??'—')+'</td>')+'</tr>').join('');
  const controls=(f.events||[]).slice(-4).reverse();
- return '<div class="board-grid">'+panel(qual?'Reconstructed best completed laps':'Running order',rows.length+' drivers'+(rows.length>10?' · scroll for full field':''),'<div id="liveGrid" class="grid-scroll" tabindex="0" role="region" aria-label="Full running order, scroll to view all drivers"><table class="leaderboard"><thead><tr>'+heads+'</tr></thead><tbody>'+body+'</tbody></table></div>')+'<aside class="side">'+focusPanel(rows,qual)+liveWeather(f.weather)+panel('Fastest completed lap','', '<div class="fastest-content"><span>'+esc(f.fastest?.code||'No completed lap')+'</span><strong>'+lapTime(f.fastest?.best)+'</strong></div>')+panel('Race control','LATEST MESSAGES',controls.length?'<ul class="control-list">'+controls.map(x=>'<li><time>'+time(x[0]).slice(3)+'</time><span class="notice-text">'+esc(x[1])+'</span></li>').join('')+'</ul>':'<div class="empty">Awaiting race control.</div>','race-control')+'</aside></div>';
+ return '<div class="board-grid">'+panel(qual?'Reconstructed best completed laps':'Running order',rows.length+' drivers'+(rows.length>10?' · scroll for full field':''),'<div id="liveGrid" class="grid-scroll" tabindex="0" role="region" aria-label="Full running order, scroll to view all drivers"><table class="leaderboard"><thead><tr>'+heads+'</tr></thead><tbody>'+body+'</tbody></table></div>')+'<aside class="side">'+timingSummaryPanel(rows,qual,f.fastest)+weatherPanel(f.weather,'OPENF1')+panel('Race control','LATEST MESSAGES',controls.length?'<ul class="control-list">'+controls.map(x=>'<li><time>'+time(x[0]).slice(3)+'</time><span class="notice-text">'+esc(x[1])+'</span></li>').join('')+'</ul>':'<div class="empty">Awaiting race control.</div>','race-control')+'</aside></div>';
 }
 function autoNextCountdown(next){
  if(!next?.start||!Number.isFinite(Date.parse(next.start)))return displayCountdown(data.season||{calendar:[]});
@@ -437,8 +499,9 @@ function renderAuto(){
   if(!f.rows?.length){$('autoStage').innerHTML='<div class="display-empty">Awaiting driver timing records.</div>';return}
   const pseudo={weather:f.weather?[f.weather]:[],events:f.events||[]},timeNow=f.elapsed||0;
   const oldGrid=$('liveGrid'),scroll=oldGrid&&oldGrid.dataset?.session===String(f.session.id)?oldGrid.scrollTop||0:0;
+  const restoreFollowFocus=document.activeElement?.id==='followPicker';
   $('autoStage').innerHTML=display?(displayPage==='team'?displayFocus(f.rows,qual,pseudo,timeNow):displayPage==='control'?displayControl(pseudo,timeNow):displayReplayBoard(f.rows,qual,f.state==='finishing',f.fastest,pseudo,timeNow)):autoDashboardTiming(f);
-  if(!display&&$('liveGrid')){$('liveGrid').dataset.session=String(f.session.id);$('liveGrid').scrollTop=scroll}
+  if(!display&&$('liveGrid')){$('liveGrid').dataset.session=String(f.session.id);$('liveGrid').scrollTop=scroll;bindFollowPicker(restoreFollowFocus)}
  }else{
   setTrackAppearance('NEUTRAL');$('autoTitle').textContent=autoState.demo?(autoState.demo.ended?'Test drive complete':'Awaiting demo session'):(display&&displayPage!=='countdown'?displayLabels[displayPage]:'Between races');
   $('autoFlag').className='flag '+(display?'display-flag':'');$('autoFlag').textContent=autoState.demo?'DEMO':info.badge; $('autoReadoutLabel').textContent='MODE';$('autoReadout').textContent='AUTO';$('autoProgress').style.width='0%';
@@ -455,9 +518,9 @@ async function changeMode(kind){
  $('sourceBadge').textContent=mode==='auto'?'AUTO / LIVE':mode==='season'?'SAVED SEASON DATA':'HISTORICAL REPLAY';
  $('main').innerHTML='<div class="load-state">Loading '+(mode==='season'?'season':'recorded')+' data…</div>';
  try{
-  if(kind==='auto'){await Promise.all([getData('season'),loadCatalog()]);if(request!==loading)return;data.auto={};autoLayout();startAuto();return;}
+  if(kind==='auto'){loadCatalog();await getData('season');if(request!==loading)return;data.auto={};autoLayout();startAuto();return;}
   if(kind==='race'){
-   await loadCatalog();if(request!==loading)return;
+   loadCatalog();if(request!==loading)return;
    const m=selectedRace();$('main').innerHTML=(settings.display?'':archivePicker('racePicker','Historical race'))+'<div class="load-state"><p>Loading '+esc(m.year+' '+m.title)+'…</p><p id="archiveProgress" role="status">Preparing recorded timing…</p></div>';if(!settings.display)bindArchivePicker('racePicker',()=>changeMode('race'));
    const controller=new AbortController();raceLoadController=controller;
    try{await getData('race',{signal:controller.signal,progress:message=>{if(request===loading&&$('archiveProgress'))$('archiveProgress').textContent=message}})}finally{if(raceLoadController===controller)raceLoadController=null}
@@ -472,6 +535,7 @@ function populateSettings(){
  $('brightValue').textContent=settings.brightness+'%';$('delayValue').textContent=settings.delay+' s';$('nightValue').textContent=settings.nightBrightness+'%';applyBrightness();
 }
 $('settings').onclick=()=>{populateSettings();$('settingsDialog').showModal()};
+$('followMode').onchange=updateFollowFields;$('followApply').onclick=applyFollowSelection;$('followCancel').onclick=()=>{$('followDialog').close();$('followPicker')?.focus?.({preventScroll:true})};
 for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayRows','displayAuto','displaySeconds','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'].includes(id)?$(id).checked:['brightness','delay','displaySeconds','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','displaySeconds','team'].includes(id))displayRotated=Date.now();populateSettings();save()})}
 $('resetSettings').onclick=()=>{settings={...defaults,display:settings.display,lastMode:mode,raceId:settings.raceId};displayRotated=Date.now();populateSettings();save()};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert('On iPad Safari, use Share → Add to Home Screen for full-screen display.')}catch{alert('Full screen is unavailable in this browser. Add Pit Wall to your Home Screen instead.')}};
