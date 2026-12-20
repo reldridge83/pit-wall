@@ -1,0 +1,278 @@
+{
+  "version": 1,
+  "races": [
+    {
+      "id": 11234,
+      "year": 2026,
+      "title": "Australian Grand Prix",
+      "circuit": "Melbourne",
+      "country": "Australia",
+      "date": "2026-03-08T04:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11245,
+      "year": 2026,
+      "title": "Chinese Grand Prix",
+      "circuit": "Shanghai",
+      "country": "China",
+      "date": "2026-03-15T07:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11253,
+      "year": 2026,
+      "title": "Japanese Grand Prix",
+      "circuit": "Suzuka",
+      "country": "Japan",
+      "date": "2026-03-29T05:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11280,
+      "year": 2026,
+      "title": "Miami Grand Prix",
+      "circuit": "Miami",
+      "country": "United States",
+      "date": "2026-05-03T17:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11291,
+      "year": 2026,
+      "title": "Canadian Grand Prix",
+      "circuit": "Montreal",
+      "country": "Canada",
+      "date": "2026-05-24T20:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11299,
+      "year": 2026,
+      "title": "Monaco Grand Prix",
+      "circuit": "Monte Carlo",
+      "country": "Monaco",
+      "date": "2026-06-07T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11307,
+      "year": 2026,
+      "title": "Barcelona Grand Prix",
+      "circuit": "Catalunya",
+      "country": "Spain",
+      "date": "2026-06-14T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11315,
+      "year": 2026,
+      "title": "Austrian Grand Prix",
+      "circuit": "Spielberg",
+      "country": "Austria",
+      "date": "2026-06-28T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11326,
+      "year": 2026,
+      "title": "British Grand Prix",
+      "circuit": "Silverstone",
+      "country": "United Kingdom",
+      "date": "2026-07-05T14:00:00+00:00",
+      "group": "2026 season",
+      "file": "data/replays/11326.json"
+    },
+    {
+      "id": 11334,
+      "year": 2026,
+      "title": "Belgian Grand Prix",
+      "circuit": "Spa-Francorchamps",
+      "country": "Belgium",
+      "date": "2026-07-19T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11342,
+      "year": 2026,
+      "title": "Hungarian Grand Prix",
+      "circuit": "Hungaroring",
+      "country": "Hungary",
+      "date": "2026-07-26T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11353,
+      "year": 2026,
+      "title": "Dutch Grand Prix",
+      "circuit": "Zandvoort",
+      "country": "Netherlands",
+      "date": "2026-08-23T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11361,
+      "year": 2026,
+      "title": "Italian Grand Prix",
+      "circuit": "Monza",
+      "country": "Italy",
+      "date": "2026-09-06T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11369,
+      "year": 2026,
+      "title": "Spanish Grand Prix",
+      "circuit": "Madring",
+      "country": "Spain",
+      "date": "2026-09-13T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11377,
+      "year": 2026,
+      "title": "Azerbaijan Grand Prix",
+      "circuit": "Baku",
+      "country": "Azerbaijan",
+      "date": "2026-09-26T11:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11731,
+      "year": 2026,
+      "title": "Bahrain Grand Prix (Malaysia)",
+      "circuit": "Kuala Lumpur",
+      "country": "Bahrain",
+      "date": "2026-10-04T07:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11388,
+      "year": 2026,
+      "title": "Singapore Grand Prix",
+      "circuit": "Singapore",
+      "country": "Singapore",
+      "date": "2026-10-11T12:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11396,
+      "year": 2026,
+      "title": "United States Grand Prix",
+      "circuit": "Austin",
+      "country": "United States",
+      "date": "2026-10-25T20:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11404,
+      "year": 2026,
+      "title": "Mexico City Grand Prix",
+      "circuit": "Mexico City",
+      "country": "Mexico",
+      "date": "2026-11-01T20:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11412,
+      "year": 2026,
+      "title": "São Paulo Grand Prix",
+      "circuit": "Interlagos",
+      "country": "Brazil",
+      "date": "2026-11-08T17:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11420,
+      "year": 2026,
+      "title": "Las Vegas Grand Prix",
+      "circuit": "Las Vegas",
+      "country": "United States",
+      "date": "2026-11-22T04:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11428,
+      "year": 2026,
+      "title": "Qatar Grand Prix",
+      "circuit": "Lusail",
+      "country": "Qatar",
+      "date": "2026-11-29T16:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 11436,
+      "year": 2026,
+      "title": "Abu Dhabi Grand Prix",
+      "circuit": "Yas Marina Circuit",
+      "country": "United Arab Emirates",
+      "date": "2026-12-06T13:00:00+00:00",
+      "group": "2026 season"
+    },
+    {
+      "id": 9165,
+      "year": 2023,
+      "title": "Singapore Grand Prix",
+      "circuit": "Singapore",
+      "country": "Singapore",
+      "date": "2023-09-17T12:00:00+00:00",
+      "group": "Selected classics"
+    },
+    {
+      "id": 9507,
+      "year": 2024,
+      "title": "Miami Grand Prix",
+      "circuit": "Miami",
+      "country": "United States",
+      "date": "2024-05-05T20:00:00+00:00",
+      "group": "Selected classics"
+    },
+    {
+      "id": 9558,
+      "year": 2024,
+      "title": "British Grand Prix",
+      "circuit": "Silverstone",
+      "country": "United Kingdom",
+      "date": "2024-07-07T14:00:00+00:00",
+      "group": "Selected classics"
+    },
+    {
+      "id": 9636,
+      "year": 2024,
+      "title": "São Paulo Grand Prix",
+      "circuit": "Interlagos",
+      "country": "Brazil",
+      "date": "2024-11-03T15:30:00+00:00",
+      "group": "Selected classics",
+      "file": "data/replays/9636.json"
+    },
+    {
+      "id": 9693,
+      "year": 2025,
+      "title": "Australian Grand Prix",
+      "circuit": "Melbourne",
+      "country": "Australia",
+      "date": "2025-03-16T04:00:00+00:00",
+      "group": "Selected classics"
+    },
+    {
+      "id": 9947,
+      "year": 2025,
+      "title": "British Grand Prix",
+      "circuit": "Silverstone",
+      "country": "United Kingdom",
+      "date": "2025-07-06T14:00:00+00:00",
+      "group": "Selected classics",
+      "file": "data/race.json"
+    },
+    {
+      "id": 9839,
+      "year": 2025,
+      "title": "Abu Dhabi Grand Prix",
+      "circuit": "Yas Marina Circuit",
+      "country": "United Arab Emirates",
+      "date": "2025-12-07T13:00:00+00:00",
+      "group": "Selected classics"
+    }
+  ]
+}

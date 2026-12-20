@@ -1,62 +1,61 @@
-# Pit Wall v1.1.1
+# Pit Wall v1.3.0
 
-A personal, independent Formula 1 race dashboard with real historical data. No account, back end, login, subscription, or build process is required for this version.
+Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
 
+## Upgrade the existing GitHub and Vercel project
+1. Extract this v1.3.0 ZIP into a **new** folder, not over an older extraction.
+2. In your existing pit-wall GitHub repository replace **index.html, app.js, styles.css, sw.js, README.md** and add the new root **archive.js**.
+3. Upload the entire **data** folder, preserving the folder structure. It adds **data/archive.json** and **data/replays/11326.json**, **data/replays/9636.json**; the previous data files are unchanged. Check GitHub shows these exact paths. Do not flatten folders.
+4. Leave the existing **api** folder and icons in place. If upgrading straight from v1.1.1, upload the api folder from this ZIP as well; GitHub must show **api/live.mjs**. Tests and tools are optional for serving the app. The full ZIP can also be uploaded preserving every folder, rather than choosing changed files.
+5. Commit the changes to the main branch. Vercel should automatically redeploy the existing project. Refresh with Ctrl+F5 on PC, or close/reopen the iPad home-screen app. Dashboard footer says **v1.3.0**.
+6. Open **Race replay** and select a race from the Historical race dropdown. Press Play or move the timeline. For automatic switching/testing, open **Auto / Live**, choose a Test drive race, then press Test drive. Choose the race in dashboard mode before entering dedicated Display; Display does not add scroll or a race-selector control.
 
-## Upgrade from v1.0 (existing Vercel deployment)
-You do not need to create a new repository or redeploy manually. In the existing Pit Wall GitHub repository, upload and replace **only these five root files**:
-- index.html
-- app.js
-- styles.css
-- sw.js
-- README.md
+## v1.3 historical archive and dashboard
+- All **23 completed 2026 Grands Prix** from the OpenF1 archive (canceled scheduled events excluded), plus seven selected races: Singapore 2023, Miami/British/São Paulo 2024, Australian/British/Abu Dhabi 2025. OpenF1 historical timing starts in 2023; no older races are simulated or fabricated. Race names follow the provider's meeting records, including the rescheduled Bahrain event at Kuala Lumpur in its 2026 archive.
+- Three races are bundled for immediate offline playback: **2025 British, 2026 British, 2024 São Paulo**. The other 27 use the free historical API directly from the browser on first selection, no account or Vercel secrets required. This avoids bundling or redistributing the entire public archive. A first download needs an internet connection; timing is assembled from nine recorded datasets. Browser request starts are spaced, with a maximum of 28 per rolling minute in a single tab. OpenF1 may impose shared network limits; retry after a minute if rate-limited.
+- Successfully assembled downloaded races are saved to IndexedDB on the device for repeat and offline playback, unless browser storage is denied/cleared/evicted. A different device needs its own first download. The application and three bundled races are precached by the service worker; archive data requests are never sent through the private live API. Free historical data is subject to OpenF1 availability and personal-use terms. If a complete replay cannot be assembled, the app reports an error and allows another selection or retry.
+- The dashboard race and Auto / Live timing boards include **every recorded driver**, not just the first 10 or 20. The running order scrolls vertically with a sticky header; updates retain scroll position. Qualifying shows all eligible drivers in the current phase and the full final classification. The saved season-table row setting is separate. The dedicated Display retains its fixed 5/8/10 rows and existing optional rotation; it does not show the full-field scroll or race selector.
+- The selected race is remembered locally. Changing it starts a separate replay at the beginning. Switching between dashboard and Display does not reset playback. Race metadata, event names, dates and demo labels follow the selected race. The original British qualifying recording is retained; additional qualifying and sprint sessions are not part of this Grand Prix archive.
 
-Keep the existing data/ and icons/ folders in place. Their contents are unchanged. Commit the files; Vercel should build the new version automatically. Refresh with Ctrl+F5 on PC. On iPad refresh Safari or fully close and reopen the home-screen app; the service worker cache has a new version. The app footer in dashboard mode reports v1.1.1. A full source archive is included for fresh deployments.
+## What's new
+- In **Auto / Live**, the display shows the next session/season information while no session is active, switches to race/sprint/qualifying/practice timing when the provider confirms activity, shows a brief finishing view and returns to the season screen.
+- **Test drive** demonstrates automatic switching using the selected recorded race at 60× speed; it begins after a four-second wait, and returns to the season view after the chequered flag. It is clearly marked DEMO and uses no live API or credentials (non-bundled races need a one-time historical download). It bypasses intentional broadcast delay for quicker testing.
+- The same race-control alerts, persistent amber/yellow safety-car and red-flag colour themes, favourite team, display rotation, large timing and night dimming apply to live timing. Sector-only yellows trigger temporary alerts, not the full-track background.
+- Live adapter uses the documented OpenF1 REST API with approximately 15-second timing polling on demand; auxiliary data refresh at longer intervals. Live session detection uses the current provider schedule plus race-control events, not a guessed schedule alone. Between sessions the client checks approximately every minute. Actual timing speed depends on provider and connection.
+- Configurable 0–120 second live buffer uses local snapshot arrival timestamps. An initial buffering state prevents displaying unbuffered timing. At 15-second polling granularity the visible delay may be a little longer than selected. A failure/stale snapshot is labelled and goes neutral rather than leaving a misleading flag status.
+- Existing Race replay, Qualifying, Season and Display buttons are retained. Settings are migrated locally. Live total race laps may be unavailable (the app displays the current lap, does not invent a total). Live qualifying/practice sorting uses best recorded completed laps, not an official adjudicated classification. Season championship results and standings remain the dated bundled snapshot; the authenticated Auto screen uses the provider's refreshed schedule for the next session.
 
-## What's new in v1.1.1
-- Persistent whole-screen amber/yellow tint during safety car, virtual safety car or whole-track yellow; red during a red flag; neutral during green, chequered and season/off-session screens. Uses the replay's current recorded track status (including when paused or seeking), not just a temporary alert. Sector-only yellow flags remain temporary alerts. Both dashboard and dedicated display modes use the theme.
+## Optional live configuration, only when you want it
+OpenF1 offers free historical access and a paid personal-use live-data tier (documented as EUR 9.90/month when prepared; check current terms). There is no need to subscribe during the off-season to test the application.
 
-## What's new in v1.1
-- **Display** button toggles a glanceable dedicated-screen view without losing playback position. Return via **Dashboard**.
-- Race replay and qualifying: large leaderboard (5, 8 or 10 rows), favourite-team view, and race-control messages. Season: countdown, drivers and constructors standings, and latest completed race.
-- Use previous/next chevrons to manually change screens or the Auto/Manual button to switch rotation on/off. Rotation is on by default, every 15 seconds, with 10/15/20/30/60 second choices in Settings. Rotation pauses while settings is open.
-- Flag / safety-car notices and selected recorded position changes appear briefly during forward playback (not when seeking). The full-track status badge is separate from sector-yellow messages; position changes are not labelled overtakes.
-- Configurable automatic night dimming defaults to 22:00–07:00, 35% screen brightness using the device's local clock. Effective brightness cannot exceed the manual setting. It is an in-app dimmer, not a hardware brightness controller. It can be switched off.
-- Existing favourite team, replay delay, speed and dashboard settings still work. Dedicated display settings and last mode are remembered locally. For permanent display use Keep screen awake where supported, ideally with the PWA installed.
-- All race and season data remain historical/snapshots. Live timing is not connected.
+1. Obtain your personal OpenF1 live credentials at https://openf1.org/ when you choose.
+2. In Vercel, open your existing pit-wall project → Settings → Environment Variables.
+3. Add **OPENF1_USERNAME** (your OpenF1 account username), **OPENF1_PASSWORD** (the account password for its token interface), and **PITWALL_ACCESS_KEY** (create your own long, random private access key, at least 16 characters; preferably 24+). Set these for Production and mark sensitive where available. Never paste any of these values into GitHub, front-end files, or share them with anyone.
+4. Redeploy the latest commit after adding environment variables (changes apply to new deployments).
+5. Open Pit Wall → Auto / Live → Live setup. Select Recheck configuration if needed. Enter your **PITWALL_ACCESS_KEY** (not the OpenF1 account password) and click Unlock display. Click Test OpenF1 connection to verify authentication against an authenticated historical request.
+6. During a real 2027 session, keep Auto / Live open on one dedicated display. It will perform authenticated live requests when the provider schedule indicates a possible session, then switch only when timing activity is confirmed. No API token is ever returned to your browser. The unlock grants a signed, Secure, HttpOnly, SameSite=Strict device cookie valid for 30 days; lock this display to remove it. Rotate the access key and redeploy to revoke all devices.
+7. Feed status must be verified during a real session; a historical authentication check cannot prove live entitlement. Paid access may be withdrawn, rate-limited, unavailable or change. Live access is restricted to the private unlocked display. Refer to OpenF1's personal-use terms, and do not redistribute public live data.
 
+Vercel deployment uses its Node.js Functions support in api/live.mjs, with no npm dependencies. Private snapshots use POST and private/no-store responses; the service worker deliberately bypasses API routes. The adapter coalesces and caches requests per running function instance and conservatively spaces upstream requests under the stated API limits. These safeguards are best-effort per instance, not a global rate limiter; begin with one live display. REST is intentionally used here to fit Vercel's request/response lifecycle; a continuously hosted MQTT/WebSocket adapter is a future upgrade for lower latency. No OpenF1 credentials, tokens or access keys are included in this archive.
 
-## Deploy (Vercel)
-1. Extract the ZIP.
-2. Create a new GitHub repository, e.g. `pit-wall`.
-3. Upload the **contents** of the extracted root (index.html, app.js, styles.css, data/, icons/, sw.js, manifest.webmanifest, vercel.json).
-4. In Vercel, Add New → Project → import the repository. Select **Other** as the framework, leave Build Command empty and use the repository root as the output directory. Deploy.
-5. Open the deployed HTTPS URL on your iPad. In Safari tap Share → Add to Home Screen. Launch Pit Wall from its icon for a clean, landscape-friendly display. The browser may require you to open it once online before offline operation is available.
-6. Settings → Keep screen awake (availability depends on iPadOS / browser). Alternatively adjust iPad Auto-Lock manually while using it. Use fullscreen where supported.
+## Fresh deployment
+Create a GitHub repository and upload the contents of the extracted root, including folders with their original names. Import it into Vercel using the Other framework preset, default build settings, and root directory './'. Deploy. Open the HTTPS URL on an iPad, use Safari Share → Add to Home Screen. Optionally enable Keep screen awake where supported. For offline/static replay locally, run python3 -m http.server 8000 from the project root. The private API needs the Vercel Node function runtime; a plain local static server won't run it.
 
-For a local preview, from the folder containing index.html run `python3 -m http.server 8000`, then open http://localhost:8000. Double-clicking index.html directly is not supported because the app fetches JSON over HTTP.
+## Previous features
+- Real historical timing from 2025 Silverstone race (OpenF1 session 9947) and qualifying (9943), including position, gaps, tyres, pits, weather and recorded control messages.
+- Race and qualifying replay with play/pause, seek, acceleration, delay and team focus.
+- 2027 race-calendar / end-of-2026 championship and latest-race snapshots.
+- Dedicated Display mode, 5/8/10-row timing, automatic rotation, alerts, configurable night dimming default 22:00–07:00 at 35%, and persistent whole-screen amber/red/neutral track-status themes.
+- Original dashboard, PWA manifest, local settings, and offline static replay.
+- Live mode works with an authenticated subscribed provider only after setup; Auto idle / demo and archive work without subscription.
 
-## Features
-- 2025 British Grand Prix race replay: real recorded running positions, leader gaps, intervals, stops, tyre compounds, weather and timed race-control messages.
-- 2025 British Grand Prix qualifying replay: best completed laps reconstructed by phase, with actual final classification.
-- Replay controls: play/pause, restart, seek, +/- 30 seconds, 1–60× speeds, configurable display delay (0–120 seconds).
-- Focus on McLaren or another selected team. Favourite-team cards, 5/10/20 driver rows and local brightness setting.
-- 2027 race calendar snapshot, countdown, and end-of-2026 driver/constructors’ standings and last race results.
-- Offline service worker and manifest; app icon; responsive portrait and landscape views.
-- Optional automatic cycling through championship / constructors / results while on Season mode.
+## Data provenance / limits
+Historical and calendar data were downloaded from OpenF1 on 20 December 2026; the qualifying/race historical session IDs and data-preparation tool remain in the project. Replay is an approximate reconstruction of recorded events, not official timing or exact archived broadcast. Race position updates can briefly overlap, and lap deletions/corrections may affect qualifying until final result. Future session schedules may change. Screen dimming is an in-app treatment, not hardware backlighting. Current season snapshot results are not automatically refreshed in this release. No official F1 graphics or affiliation.
 
-## Data provenance and limitations
-OpenF1 (https://openf1.org/), historical API data downloaded on 20 December 2026: Silverstone race session 9947 and qualifying session 9943, meeting 1277. Calendar snapshots from the 2026 and 2027 seasons. Championship and season result snapshots from the 2026 Abu Dhabi race (session 11436). Calendar dates are shown in Europe/London and may be revised by organisers.
+OpenF1 documentation:
+- https://openf1.org/docs/
+- https://openf1.org/auth.html
+Vercel Node.js Functions: https://vercel.com/docs/functions/runtimes/node-js
 
-The replay is a reconstruction of recorded timing events in timestamp order, not an original video broadcast, official timing service or exact archived TV graphics. Gaps can be stale/absent, overlapping position changes can briefly produce duplicate ranks, and qualifying best times during replay may differ from official classification (deleted laps and timing corrections). Final classification is from the published session results. Tyre ages are inferred using the recorded stint and current driver lap; pit count uses recorded stops. Before a timing record arrives, the UI displays a dash. Sector yellow flags are shown as race-control messages, not as a whole-track yellow flag. No live session, automatic live detection or data refresh is connected; the 0–120-second delay is implemented for replay only. Calendar and championship data are dated snapshots. The prototype does not use official F1 graphics, logos or affiliation.
-
-## Future live timing
-OpenF1's real-time access is a paid tier. If you decide to add it, create a server-side adapter with credentials exclusively in environment secrets (not in web client code), cache results and relay a delayed timeline to the display. Live session status and dependable auto-switching must be tested during a genuine 2027 session. The historical mode can remain offline even then.
-
-## Rebuilding the bundled snapshots
-The included data files are compact, transformed JSON based on OpenF1 responses. `tools/prepare_data.py` is provided for reproducibility; it takes a directory of raw JSON inputs and writes data/ in place. Retrieve /v1/sessions?meeting_key=1277 as silverstone-2025-sessions.json; race / qualifying endpoints with session_key=9947 and 9943 respectively as race- and qual- prefixed files. Both types require drivers, laps, race_control, weather, session_result; race also requires position, intervals, stints, pit, championship_drivers, championship_teams. For season snapshots retrieve sessions?year=2026 and sessions?year=2027 to sessions-2026.json and sessions-2027.json, and drivers, session_result, championship_drivers, championship_teams for session 11436 to latest- prefixed files. Then run `python3 tools/prepare_data.py raw_directory`. Respect the API limits and personal-use terms.
-
-Data source: OpenF1 independent community project (https://openf1.org/docs/). Pit Wall is an independent, non-commercial personal fan project, not endorsed by Formula 1, FIA, or any team.
-
-## Testing
-Run `node tests/replay-test.cjs` for dependency-free data and render-logic smoke checks. It verifies Silverstone race replay and final winner, Q3 and final pole, favourite-team / leaderboard settings, calendar and standings views. v1.1 adds automated dedicated-display, rotation, alert and night-dimming regression tests. The browser binary was unavailable in the build environment, so visual fit on actual iPad/Safari and compact displays, and the updated offline installation, still need an on-device check.
+## Verification
+Run node tests/replay-test.cjs, node tests/archive-test.cjs, and node tests/live-adapter-test.mjs. They cover the original replay layouts, status colour transitions, automatic demo switching, snapshot buffering/stale status, actual historical OpenF1 control message fixtures, session/qualifying phase detection, and mocked authorised server requests including protected login, OAuth response handling, private no-store snapshots and request reuse. Date-filtered interval requests were also checked against OpenF1's real historical API. For v1.3, all 23 2026 race results contain 22 drivers and have recorded SESSION STARTED / SESSION FINISHED messages, as checked against OpenF1. The 2026 British and 2024 São Paulo race files were built from nine real historical datasets each; the actual on-demand loader also successfully downloaded the 2026 Australian Grand Prix. All catalogue entries have recorded session IDs, but each non-bundled race has not been individually downloaded and replayed. Full-field row counts, scroll preservation, race selection, demo labels and flag transitions are exercised in automated tests. No paid credentials were supplied and no live session was available. Chromium could not launch in the development environment, so visual iPad/PC browser layout, persistent storage in Safari and Vercel production routing still need a device check. 
