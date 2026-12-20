@@ -102,6 +102,13 @@ function followMode(){return ['favourite','team','drivers'].includes(settings.fo
 function followTeam(){return followMode()==='team'?settings.followTeam:settings.team}
 function followDrivers(){return Array.isArray(settings.followDrivers)?[...new Set(settings.followDrivers.filter(x=>typeof x==='string'&&x))].slice(0,2):[]}
 function isDashboardFollowed(row){return followMode()==='drivers'?followDrivers().includes(row.code):!!followTeam()&&followTeam()!=='none'&&row.team===followTeam()}
+function hasFollowFocus(){return followMode()==='drivers'?followDrivers().length>0:!!followTeam()&&followTeam()!=='none'}
+function followingTitle(){return followMode()==='drivers'?followDrivers().join(' + ')||'Driver focus':hasFollowFocus()?followTeam():'Fastest lap'}
+function followingEntries(rows){
+ return followMode()==='drivers'?followDrivers().map(code=>rows.find(row=>row.code===code)||{code,unavailable:true}):rows.filter(isDashboardFollowed).slice(0,2);
+}
+function followButton(){return '<button type="button" id="followPicker" class="follow-button" aria-label="Choose drivers or team to follow" aria-haspopup="dialog">Follow ▾</button>'}
+
 function followRoster(){return (mode==='auto'?autoState.frame?.rows:data[mode]?.drivers)||[]}
 function optionList(items,selected,emptyLabel){
  const options=items.slice();
@@ -133,7 +140,7 @@ function applyFollowSelection(){
  settings.followMode=selected;
  if(selected==='team')settings.followTeam=team;
  if(selected==='drivers')settings.followDrivers=drivers;
- $('followDialog').close();save();$('followPicker')?.focus?.({preventScroll:true});
+ displayRotated=Date.now();$('followDialog').close();save();$('followPicker')?.focus?.({preventScroll:true});
 }
 function focusDriverCard(x,qual){
  return '<div class="focus-driver"><div class="name" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+' <span class="driver-number">#'+esc(x.n)+'</span></div><div class="focus-position">'+(x.position&&x.position<99?'P'+x.position:'—')+'</div><div class="focus-gap">'+esc(qual?lapTime(x.best):x.status|| (x.position===1?'LEADER':gap(x.gap)))+'</div><div class="focus-extra">'+(qual?'Best lap':(x.st?esc(x.st[2])+' · ':'')+(x.pit??'—')+' pit '+(x.pit===1?'stop':'stops'))+'</div></div>';
@@ -141,7 +148,7 @@ function focusDriverCard(x,qual){
 function missingFocusDriver(code){return '<div class="focus-driver"><div class="name">'+esc(code)+'</div><div class="focus-position">—</div><div class="focus-extra">No timing in this phase</div></div>'}
 function timingSummaryPanel(rows,qual,fastest,fastestTitle='Fastest completed lap'){
  const fast=fastestLapContent(fastest),type=followMode(),team=followTeam(),codes=followDrivers();
- const button='<button type="button" id="followPicker" class="follow-button" aria-label="Choose drivers or team to follow" aria-haspopup="dialog">Follow ▾</button>';
+ const button=followButton();
  if(type!=='drivers'&&(!team||team==='none'))return panel(esc(fastestTitle),button,fast,'timing-summary');
  let cards,title,description;
  if(type==='drivers'){
@@ -212,12 +219,12 @@ function renderSeason(){
  $('seasonTable').innerHTML='<table class="leaderboard"><thead><tr><th>POS</th><th>'+(teams?'TEAM':'DRIVER')+'</th><th>'+(final?'RESULT':'POINTS')+'</th></tr></thead><tbody>'+arr.map(x=>'<tr class="'+(isFav(x)||teams&&settings.team===x.name?'fav':'')+'"><td class="pos">'+x.pos+'</td><td>'+(teams?'<strong>'+esc(x.name)+'</strong>':driverCell(x))+'</td><td>'+(final?esc(x.dsq?'DSQ':x.dns?'DNS':x.dnf?'DNF':x.pos===1?'WINNER':gap(x.gap)):esc(x.points))+'</td></tr>').join('')+'</tbody></table>';
 }
 /* Dedicated display: views rotate within the currently selected context. */
-const displayLabels={leaderboard:'Leaderboard',team:'Team focus',control:'Race control',countdown:'Next Grand Prix',drivers:'Drivers’ standings',teams:'Constructors’ standings',results:'Latest race'};
+const displayLabels={leaderboard:'Leaderboard',team:'Following',control:'Race control',countdown:'Next Grand Prix',drivers:'Drivers’ standings',teams:'Constructors’ standings',results:'Latest race'};
 function replayTime(d,r){return Math.max(0,Math.min(d.duration,r.t-Number(settings.delay||0)))}
 function displayPages(){
- if(mode==='auto')return autoState.frame?.state==='waiting'?['leaderboard']:autoHasSession()?settings.team==='none'?['leaderboard','control']:['leaderboard','team','control']:['countdown','drivers','teams','results'];
+ if(mode==='auto')return autoState.frame?.state==='waiting'?['leaderboard']:autoHasSession()?hasFollowFocus()?['leaderboard','team','control']:['leaderboard','control']:['countdown','drivers','teams','results'];
  if(mode==='season')return ['countdown','drivers','teams','results'];
- return settings.team==='none'?['leaderboard','control']:['leaderboard','team','control'];
+ return hasFollowFocus()?['leaderboard','team','control']:['leaderboard','control'];
 }
 function ensureDisplayPage(){const pages=displayPages();if(!pages.includes(displayPage))displayPage=pages[0];return pages}
 function updateDisplayToggle(){
@@ -248,31 +255,42 @@ function displayLayout(){
  if(!season)bindReplayControls();
 }
 function displayPos(x){return x.position&&x.position<99?x.position:'—'}
-function displayMetric(label,value,note=''){return '<div class="display-metric"><span>'+esc(label)+'</span><strong>'+esc(value)+'</strong>'+(note?'<small>'+esc(note)+'</small>':'')+'</div>'}
-function displayTrack(d,t,fastest){
- const w=last(d.weather,t);
- const weather=w&&w[3]!=null?(w[3]?'WET':'DRY'):'—';
- return '<div class="display-metric-stack">'+displayMetric('Fastest lap',lapTime(fastest?.best),fastest?.code||'No completed lap')+displayMetric('Track',w&&finite(w[2])?Math.round(w[2])+'°':'—',weather)+displayMetric('Air',w&&finite(w[1])?Math.round(w[1])+'°':'—')+'</div>'
+function compactFollowLine(x,qual){
+ const position=displayPos(x),value=x.unavailable?'No timing':qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap));
+ return '<div class="display-follow-line"><span class="display-follow-code" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+'</span><b>'+(position==='—'?'—':'P'+position)+'</b><span class="display-follow-value">'+esc(value)+'</span></div>';
+}
+function displaySidePanels(rows,qual,d,t,fastest){
+ const w=last(d.weather,t),temperature=i=>w&&finite(w[i])?Math.round(w[i])+'°C':'—',condition=w&&w[3]!=null?(w[3]?'Rain':'No rain'):'—';
+ const f=followingEntries(rows),fastestCode=fastest?.code||'—';
+ const heading=(title,extra='')=>'<div class="display-side-heading"><span class="display-side-title">'+esc(title)+'</span>'+extra+'</div>';
+ const focus=hasFollowFocus()?(f.length?'<div class="display-follow-lines">'+f.map(x=>compactFollowLine(x,qual)).join('')+'</div>':'<div class="display-side-empty">No timing in this phase</div>'):'';
+ const top='<section class="display-metric display-follow-panel">'+heading(hasFollowFocus()?followingTitle():'Timing',followButton())+focus+'<div class="display-fastest-line"><span>Fastest lap · '+esc(fastestCode)+'</span><b>'+lapTime(fastest?.best)+'</b></div></section>';
+ const middle='<section class="display-metric display-weather-panel">'+heading('Track conditions')+'<div class="display-weather-grid"><div><span>Air</span><b>'+temperature(1)+'</b></div><div><span>Track</span><b>'+temperature(2)+'</b></div></div><div class="display-weather-condition"><span>Conditions</span><b>'+condition+'</b></div></section>';
+ const events=(d.events||[]).filter(x=>x[0]<=t).slice(-2).reverse();
+ const bottom='<section class="display-metric display-race-control-panel">'+heading('Race control')+'<div class="display-compact-events">'+(events.length?events.map(x=>'<div class="display-compact-event"><time>'+time(x[0]).slice(3)+'</time><span title="'+esc(x[1])+'">'+esc(x[1])+'</span></div>').join(''):'<div class="display-side-empty">Awaiting updates</div>')+'</div></section>';
+ return '<aside class="display-metric-stack display-sidebar" aria-label="Following, track conditions and race control">'+top+middle+bottom+'</aside>';
 }
 function displayTyre(s,lap){return s?tire(s,lap):'<span class="muted">—</span>'}
 function displayReplayBoard(rows,qual,final,fastest,d,t){
  const limit=[5,8,10].includes(Number(settings.displayRows))?Number(settings.displayRows):5;
  const chosen=rows.slice(0,limit);
- const table='<div class="display-order '+(limit>5?'dense':'')+'" style="--rows:'+limit+'"><div class="display-order-head"><span>POS</span><span>DRIVER</span><span>'+(qual?'BEST LAP':'GAP')+'</span><span>'+(qual?'GAP':'TYRE')+'</span></div>'+chosen.map(x=>'<div class="display-order-row '+(isFav(x)?'display-fav':'')+'"><span class="display-position">'+displayPos(x)+'</span><span class="display-driver" style="--team:'+teamColor(x.color)+'"><i></i>'+esc(x.code)+'</span><span class="display-value '+(qual&&fastest?.n===x.n?'best':'')+'">'+esc(qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap)))+'</span><span class="display-tyre-value">'+(qual?esc(x.position===1?'—':gap(x.gap)):displayTyre(x.st,x.lap))+'</span></div>').join('')+'</div>';
- return '<div class="display-leader-grid">'+table+displayTrack(d,t,fastest)+'</div>';
+ const table='<div class="display-order '+(limit>5?'dense':'')+'" style="--rows:'+limit+'"><div class="display-order-head"><span>POS</span><span>DRIVER</span><span>'+(qual?'BEST LAP':'GAP')+'</span><span>'+(qual?'GAP':'TYRE')+'</span></div>'+chosen.map(x=>'<div class="display-order-row '+(isDashboardFollowed(x)?'display-fav':'')+'"><span class="display-position">'+displayPos(x)+'</span><span class="display-driver" style="--team:'+teamColor(x.color)+'"><i></i>'+esc(x.code)+'</span><span class="display-value '+(qual&&fastest?.n===x.n?'best':'')+'">'+esc(qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap)))+'</span><span class="display-tyre-value">'+(qual?esc(x.position===1?'—':gap(x.gap)):displayTyre(x.st,x.lap))+'</span></div>').join('')+'</div>';
+ return '<div class="display-leader-grid">'+table+displaySidePanels(rows,qual,d,t,fastest)+'</div>';
 }
 function displayFocus(rows,qual,d,t){
- const f=rows.filter(isFav).slice(0,2);
- if(!f.length)return '<div class="display-empty"><strong>'+esc(settings.team)+'</strong><p>No drivers in this phase.</p></div>';
+ const f=followingEntries(rows);
+ const header='<div class="display-view-heading"><span>'+esc(followingTitle())+'</span><div class="display-focus-actions"><span>'+ (qual?'QUALIFYING':'FOLLOWING')+'</span>'+followButton()+'</div></div>';
+ if(!f.length)return '<div class="display-team-view">'+header+'<div class="display-empty"><strong>No drivers in this phase</strong><p>Choose another team or driver using Follow.</p></div></div>';
  const cards=f.map(x=>{
   const pos=displayPos(x);
+  if(x.unavailable)return '<article class="display-driver-card" style="--team:#a5a8ad"><div class="display-driver-name"><span>'+esc(x.code)+'</span></div><div class="display-big-position">—</div><div class="display-focus-gap">No timing</div><div class="display-focus-details">Not in this phase or session</div></article>';
   return '<article class="display-driver-card" style="--team:'+teamColor(x.color)+'"><div class="display-driver-name"><span>'+esc(x.code)+'</span><small>#'+esc(x.n)+'</small></div><div class="display-big-position">'+(pos==='—'?'—':'P'+pos)+'</div><div class="display-focus-gap">'+esc(qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap)))+'</div><div class="display-focus-details">'+(qual?'<span>BEST LAP</span>':'<div>'+displayTyre(x.st,x.lap)+' <span>'+esc(x.st?.[2]||'TYRE')+'</span></div><div><strong>'+(x.pit??'—')+'</strong><span>'+(x.pit===1?'PIT STOP':'PIT STOPS')+'</span></div>')+'</div></article>'
  }).join('');
- return '<div class="display-team-view"><div class="display-view-heading"><span>'+esc(settings.team)+'</span><span>'+ (qual?'QUALIFYING':'TEAM TIMING')+'</span></div><div class="display-driver-grid">'+cards+'</div></div>'
+ return '<div class="display-team-view">'+header+'<div class="display-driver-grid'+(f.length===1?' single-follow':'')+'">'+cards+'</div></div>'
 }
-function displayControl(d,t){
+function displayControl(d,t,source='RECORDED MESSAGES'){
  const events=d.events.filter(x=>x[0]<=t).slice(-4).reverse();
- return '<div class="display-control"><div class="display-view-heading"><span>Race control</span><span>RECORDED MESSAGES</span></div>'+(events.length?events.map(x=>'<div class="display-control-row"><time>'+time(x[0]).slice(3)+'</time><span>'+esc(x[1])+'</span></div>').join(''):'<div class="display-empty">Awaiting race control messages</div>')+'</div>';
+ return '<div class="display-control"><div class="display-view-heading"><span>Race control</span><span>'+esc(source)+'</span></div>'+(events.length?events.map(x=>'<div class="display-control-row"><time>'+time(x[0]).slice(3)+'</time><span>'+esc(x[1])+'</span></div>').join(''):'<div class="display-empty">Awaiting race control messages</div>')+'</div>';
 }
 function displaySeasonBoard(d,page){
  const teams=page==='teams',final=page==='results',limit=[5,8,10].includes(Number(settings.displayRows))?Number(settings.displayRows):5;
@@ -308,7 +326,9 @@ function renderDisplay(){
  $('displayReadout').innerHTML=qual?'Q'+snapshot.phase+' <small>/ 3</small>':snapshot.lap+' <small>/ '+d.totalLaps+'</small>';
  $('displayFlag').className='flag display-flag '+flag[1];$('displayFlag').textContent=flag[0];
  $('displayProgress').style.width=(qual?t/d.duration:snapshot.lap/d.totalLaps)*100+'%';
+ const restoreFollowFocus=document.activeElement?.id==='followPicker';
  $('displayStage').innerHTML=displayPage==='team'?displayFocus(snapshot.rows,qual,d,t):displayPage==='control'?displayControl(d,t):displayReplayBoard(snapshot.rows,qual,snapshot.final,snapshot.fastest,d,t);
+ bindFollowPicker(restoreFollowFocus);
  $('play').textContent=r.playing?'Ⅱ Pause':r.t>=d.duration+settings.delay?'↺ Replay':'▶ Play';$('seek').max=d.duration+settings.delay;$('seek').value=Math.floor(r.t);$('elapsed').textContent=time(t);$('total').textContent=time(d.duration);
 }
 /* Recorded-event alerts, issued only for ordinary forward playback. */
@@ -436,7 +456,7 @@ function tickAuto(){
   if(autoState.config?.configured&&autoState.config?.unlocked&&Date.now()>=autoState.nextPoll&&!autoState.busy)pollAuto();
   selectAutoFrame();
  }
- if(settings.display&&settings.displayAuto&&!$('settingsDialog').open&&!$('liveSetupDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);
+ if(settings.display&&settings.displayAuto&&!$('settingsDialog').open&&!$('followDialog').open&&!$('liveSetupDialog').open&&!$('followDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);
  else renderAuto();
 }
 function liveSetupMessage(text){$('liveSetupFeedback').textContent=text||''}
@@ -500,8 +520,8 @@ function renderAuto(){
   const pseudo={weather:f.weather?[f.weather]:[],events:f.events||[]},timeNow=f.elapsed||0;
   const oldGrid=$('liveGrid'),scroll=oldGrid&&oldGrid.dataset?.session===String(f.session.id)?oldGrid.scrollTop||0:0;
   const restoreFollowFocus=document.activeElement?.id==='followPicker';
-  $('autoStage').innerHTML=display?(displayPage==='team'?displayFocus(f.rows,qual,pseudo,timeNow):displayPage==='control'?displayControl(pseudo,timeNow):displayReplayBoard(f.rows,qual,f.state==='finishing',f.fastest,pseudo,timeNow)):autoDashboardTiming(f);
-  if(!display&&$('liveGrid')){$('liveGrid').dataset.session=String(f.session.id);$('liveGrid').scrollTop=scroll;bindFollowPicker(restoreFollowFocus)}
+  $('autoStage').innerHTML=display?(displayPage==='team'?displayFocus(f.rows,qual,pseudo,timeNow):displayPage==='control'?displayControl(pseudo,timeNow,f.demo?'RECORDED MESSAGES':'OPENF1 MESSAGES'):displayReplayBoard(f.rows,qual,f.state==='finishing',f.fastest,pseudo,timeNow)):autoDashboardTiming(f);
+  if(!display&&$('liveGrid')){$('liveGrid').dataset.session=String(f.session.id);$('liveGrid').scrollTop=scroll}bindFollowPicker(restoreFollowFocus);
  }else{
   setTrackAppearance('NEUTRAL');$('autoTitle').textContent=autoState.demo?(autoState.demo.ended?'Test drive complete':'Awaiting demo session'):(display&&displayPage!=='countdown'?displayLabels[displayPage]:'Between races');
   $('autoFlag').className='flag '+(display?'display-flag':'');$('autoFlag').textContent=autoState.demo?'DEMO':info.badge; $('autoReadoutLabel').textContent='MODE';$('autoReadout').textContent='AUTO';$('autoProgress').style.width='0%';
@@ -535,13 +555,13 @@ function populateSettings(){
  $('brightValue').textContent=settings.brightness+'%';$('delayValue').textContent=settings.delay+' s';$('nightValue').textContent=settings.nightBrightness+'%';applyBrightness();
 }
 $('settings').onclick=()=>{populateSettings();$('settingsDialog').showModal()};
-$('followMode').onchange=updateFollowFields;$('followApply').onclick=applyFollowSelection;$('followCancel').onclick=()=>{$('followDialog').close();$('followPicker')?.focus?.({preventScroll:true})};
+$('followMode').onchange=updateFollowFields;$('followApply').onclick=applyFollowSelection;$('followCancel').onclick=()=>{$('followDialog').close();$('followPicker')?.focus?.({preventScroll:true})};$('followDialog').onclose=()=>{displayRotated=Date.now()};
 for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayRows','displayAuto','displaySeconds','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'].includes(id)?$(id).checked:['brightness','delay','displaySeconds','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','displaySeconds','team'].includes(id))displayRotated=Date.now();populateSettings();save()})}
 $('resetSettings').onclick=()=>{settings={...defaults,display:settings.display,lastMode:mode,raceId:settings.raceId};displayRotated=Date.now();populateSettings();save()};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert('On iPad Safari, use Share → Add to Home Screen for full-screen display.')}catch{alert('Full screen is unavailable in this browser. Add Pit Wall to your Home Screen instead.')}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&run[mode]&&!$('settingsDialog').open&&!['BUTTON','INPUT','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('play')?.click()}});
 setInterval(()=>{const now=performance.now(),dt=Math.max(0,(now-lastTick)/1000);lastTick=now;if(run[mode]?.playing&&data[mode]){const r=run[mode];const before=replayTime(data[mode],r);r.t=Math.min(data[mode].duration+settings.delay,r.t+Math.min(dt,2)*r.speed);const after=replayTime(data[mode],r);if(r.t>=data[mode].duration+settings.delay)r.playing=false;processReplayAlerts(data[mode],before,after,mode);renderReplay()}if(alertExpires&&Date.now()>=alertExpires)clearAlert()},300);
-setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!$('settingsDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);else if(mode==='season'&&displayPage==='countdown')renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
+setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!$('settingsDialog').open&&!$('followDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);else if(mode==='season'&&displayPage==='countdown')renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
 $('display').onclick=()=>toggleDisplay();$('unlockLive').onclick=()=>doLiveSetup('unlock');$('testLive').onclick=()=>doLiveSetup('test');$('lockLive').onclick=()=>doLiveSetup('lock');$('checkLive').onclick=()=>{liveSetupMessage('Checking configuration…');checkConfiguration(true).then(()=>liveSetupMessage('Configuration check complete.'))};
 populateSettings();applyBrightness();syncWake();updateDisplayToggle();changeMode(['race','qual','season','auto'].includes(settings.lastMode)?settings.lastMode:'race');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

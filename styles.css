@@ -172,3 +172,50 @@ body:is([data-track-state="amber"],[data-track-state="red"]) .grid-scroll .leade
 .follow-form [hidden]{display:none!important}
 .follow-error{color:#ffcc7d;font-size:12px;line-height:1.3}
 .follow-error:empty{display:none}
+
+/* v1.3.4 — dedicated display sidebar: timing, weather and latest race control. */
+.display-leader-grid{grid-template-columns:minmax(0,1.95fr) minmax(225px,1fr)}
+.display-sidebar{grid-template-rows:minmax(min-content,1.14fr) minmax(min-content,.85fr) minmax(min-content,1fr);gap:8px}
+.display-sidebar .display-metric{justify-content:space-between;gap:6px;padding:clamp(8px,1vw,16px);min-width:0}
+.display-side-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.display-side-title{font-size:clamp(11px,1.45vw,19px);font-weight:900;text-transform:uppercase;letter-spacing:.035em;overflow-wrap:anywhere;min-width:0}
+.display-side-heading .follow-button{min-height:28px;padding:4px 7px;font-size:clamp(10px,1.05vw,13px);flex-shrink:0}
+.display-follow-lines{display:grid;gap:3px}
+.display-follow-line{display:grid;grid-template-columns:minmax(38px,.8fr) minmax(30px,.65fr) minmax(56px,1.2fr);align-items:center;gap:5px;font-size:clamp(12px,1.6vw,22px);font-variant-numeric:tabular-nums;font-weight:850;line-height:1.2}
+.display-follow-code{color:var(--team);border-left:3px solid var(--team);padding-left:5px;font-weight:950;overflow:hidden;text-overflow:ellipsis}
+.display-follow-value{text-align:right;font-size:.81em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.display-fastest-line,.display-weather-condition{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0;border-top:1px solid var(--line);padding-top:5px}
+.display-fastest-line>span,.display-weather-condition>span,.display-weather-grid span{font-size:clamp(10px,1.1vw,14px);color:var(--muted);font-weight:750}
+.display-fastest-line b{color:#d6bbff;font-size:clamp(13px,1.6vw,22px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.display-weather-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.display-weather-grid>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.display-weather-grid b{font-size:clamp(19px,2.5vw,36px);font-weight:950;letter-spacing:-.055em;white-space:nowrap;line-height:1}
+.display-weather-condition b{font-weight:850;font-size:clamp(11px,1.2vw,16px)}
+.display-compact-events{display:flex;flex-direction:column;justify-content:space-evenly;gap:7px;flex:1;min-height:0}
+.display-compact-event{display:grid;grid-template-columns:clamp(36px,4.3vw,56px) minmax(0,1fr);align-items:start;gap:5px;font-weight:750;line-height:1.22;font-size:clamp(11px,1.3vw,17px)}
+.display-compact-event time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.88em;white-space:nowrap}
+.display-compact-event>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.display-compact-event+.display-compact-event{border-top:1px solid var(--line);padding-top:5px}
+.display-side-empty{color:var(--muted);font-size:clamp(11px,1.2vw,15px)}
+.display-focus-actions{display:flex;align-items:center;gap:9px}
+.display-focus-actions>span{font-size:clamp(10px,1vw,13px);color:var(--muted)}
+.display-driver-grid.single-follow{grid-template-columns:minmax(0,1fr)}
+@media(min-width:651px) and (max-height:590px){
+ .display-sidebar{gap:5px}
+ .display-sidebar .display-metric{padding:6px 8px;gap:4px}
+ .display-side-title{font-size:clamp(11px,1.3vw,14px)}
+ .display-follow-line{font-size:clamp(12px,1.5vw,16px)}
+ .display-weather-grid b{font-size:clamp(17px,2.35vw,25px)}
+ .display-compact-event{font-size:clamp(10px,1.25vw,14px)}
+ .display-compact-event>span{-webkit-line-clamp:2}
+}
+@media(min-width:651px) and (max-height:510px){.display-compact-event:nth-child(n+2){display:none}}
+@media(max-width:650px){
+ .display-sidebar{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:7px}
+ .display-sidebar .display-metric{padding:11px;gap:8px}
+ .display-side-title{font-size:14px}
+ .display-follow-line{font-size:18px}
+ .display-weather-grid b{font-size:27px}
+ .display-fastest-line b{font-size:18px}
+ .display-compact-event{font-size:13px}
+}
