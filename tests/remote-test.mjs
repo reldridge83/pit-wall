@@ -14,14 +14,15 @@ try{
  assert.equal((await call('read',{},key,'https://evil.example')).status,403);
  assert.equal(await read('read'),null);
  assert.equal((await call('patch',{patch:{brightness:80},expectedRevision:0})).status,409);
- const initial=R.snapshot({team:'McLaren',brightness:90});
- const a=await read('link',{settings:initial,display:{appliedRevision:0,mode:'Race replay',page:'Leaderboard',brightness:90,roster:[{code:'PIA',name:'Oscar Piastri',team:'McLaren',color:'#F47600',secret:'do not copy'}],accessKey:'never expose'}});
- assert.equal(a.revision,1);assert.equal(a.display.roster[0].code,'PIA');
+ const initial=R.snapshot({team:'McLaren',brightness:90});assert.equal(initial.timingAlerts,true);
+ const oldClient={...initial};delete oldClient.timingAlerts;
+ const a=await read('link',{settings:oldClient,display:{appliedRevision:0,mode:'Race replay',page:'Leaderboard',brightness:90,roster:[{code:'PIA',name:'Oscar Piastri',team:'McLaren',color:'#F47600',secret:'do not copy'}],accessKey:'never expose'}});
+ assert.equal(a.revision,1);assert.equal(a.settings.timingAlerts,true);assert.equal(a.display.roster[0].code,'PIA');
  assert.doesNotMatch(JSON.stringify(a),/secret|never expose|test-only/);
  // Reject arbitrary fields, duplicates, invalid numeric and time settings.
  for(const patch of [{lastMode:'auto'},{accessKey:'secret'},{brightness:101},{nightStart:'24:00'},{followDrivers:['PIA','PIA']},{followMode:'drivers',followDrivers:[]},{rotationSeconds:{team:999}}])assert.equal((await call('patch',{patch,expectedRevision:1})).status,400);
- const b=await read('patch',{patch:{followMode:'drivers',followDrivers:['PIA','NOR'],nightSleep:true,brightness:65},expectedRevision:1});
- assert.equal(b.revision,2);assert.equal(b.settings.brightness,65);assert.deepEqual(b.settings.followDrivers,['PIA','NOR']);
+ const b=await read('patch',{patch:{followMode:'drivers',followDrivers:['PIA','NOR'],nightSleep:true,timingAlerts:false,brightness:65},expectedRevision:1});
+ assert.equal(b.revision,2);assert.equal(b.settings.brightness,65);assert.equal(b.settings.timingAlerts,false);assert.deepEqual(b.settings.followDrivers,['PIA','NOR']);
  assert.equal((await call('patch',{patch:{brightness:70},expectedRevision:1})).status,409);
  const c=await read('sync',{patch:{delay:25},display:{appliedRevision:2,mode:'Race replay',brightness:65}});
  assert.equal(c.revision,3);assert.equal(c.settings.brightness,65);assert.equal(c.settings.delay,25);assert.equal(c.display.appliedRevision,2);

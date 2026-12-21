@@ -1,6 +1,15 @@
-# Pit Wall v1.7.0
+# Pit Wall v1.7.1
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.7.1 — race leader and fastest timed lap pop-ups
+
+- The 128 × 64 preview shows an orange **NEW LEADER** alert with the new driver's code, P1 and the previous leader, using confirmed changes in recorded P1 (temporary duplicate or missing position records are not treated as genuine changes). Race replay, the Auto test drive and configured live race timing are supported.
+- A purple **FASTEST LAP** alert shows the driver, full three-decimal lap time, current qualifying phase or practice session, and improvement when a previous benchmark exists. It triggers for the first completed lap and strictly faster completed times, including improvements by the same driver. Ties, repeats, slower corrections, pit-out laps and unfinished laps do not qualify. The current Q1/Q2/Q3 benchmark resets per phase, and the practice benchmark resets per session. The timing is reconstructed from available lap records rather than an official lap-deletion-aware classification. Historical practice recordings are not bundled; practice alerts use the configured live timed-session feed.
+- Independent **Timing alerts** switch in Display settings and the iPhone remote's Screens tab (on by default). Flags have higher priority; new timing popups share a bounded 3-second window and 4-second quiet period so bursts do not restart underlying page rotation. Alerts are not queued, and rapid replay or 15-second live polling may skip intervening changes. Scrubbing, changing the delay, and joining a session do not generate stale timing popups.
+- Existing phone profiles default the new switch to on without relinking. Original race data, circuit maps, saved settings and all display pages are retained.
+- **Upgrade:** extract and upload all project contents, preserving folders; especially `app.js`, `led.js`, `api/live.mjs`, `index.html`, `styles.css`, `remote.html`, `remote-ui.js`, `remote-shared.js`, `server/remote-service.mjs` and `sw.js`. Commit, let Vercel redeploy, and hard-refresh both devices. For a local server, restart it from the new extraction (the profile stays in the user's home folder).
+- Regression tests cover the actual 2025 British GP leader changes, actual qualifying lap improvements, native framebuffer text and colors, bounded bursts, and mocked live practice. Actual live feed and physical LED hardware remain untested.
 
 ## v1.7.0 — Pit Wall Remote for iPhone 13
 

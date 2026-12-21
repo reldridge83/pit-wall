@@ -267,3 +267,8 @@ body[data-night-sleep="true"].display-mode #displayStage,
 body[data-night-sleep="true"].display-mode #autoStage{background:#000}
 body[data-night-sleep="true"].display-mode #displayStage>*,
 body[data-night-sleep="true"].display-mode #autoStage>*{visibility:hidden}
+
+/* Timing alerts are distinct from the red/yellow track flags. */
+.alert-fastest{background:#261838;border-color:#c97cff}.alert-fastest .alert-kicker,.alert-fastest .alert-detail{color:#ecd1ff}
+.alert-leader{background:#291d12;border-color:#ffab58}
+body[data-night-sleep="true"].display-mode .race-alert{display:none!important}

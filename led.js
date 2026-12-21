@@ -324,6 +324,21 @@ function standings(b,m){
  rows.slice(0,limit).forEach((x,i)=>{const y=(limit===10?5:9)+i*dy;if(x.followed)b.rect(0,y,1,5,C.orange);b.text(2,y,String(x.position),C.white,1,10,'right');b.text(16,y,x.code,colour(x.color),1,74);b.text(94,y,val(x),C.white,1,33,'right')});
 }
 function alert(b,m,a){
+ // Timing popups use their own compact three-tier layout at native resolution.
+ if(a.type==='timing'){
+  const c=a.style==='fastest'?C.purple:C.orange;
+  b.rect(0,0,128,2,c);b.rect(0,62,128,2,c);b.text(1,4,m.source||'REPLAY',C.muted,1,126,'center');
+  b.big(1,a.style==='fastest'?10:12,a.title,c,126,2);
+  if(a.style==='fastest'){
+   b.big(1,22,a.driver||'',C.white,126,2);
+   b.big(2,34,a.value||'',c,124,4);
+   b.text(0,56,[a.context,a.improvement].filter(Boolean).join(' '),C.white,1,128,'center');
+  }else{
+   b.big(1,28,(a.driver||'')+' P1',C.white,126,4);
+   b.text(0,54,a.previous?'PREVIOUS: '+a.previous:(m.readout||''),c,1,128,'center');
+  }
+  return;
+ }
  const c=a.style==='red'?C.red:a.style==='green'?C.green:['yellow','sc'].includes(a.style)?C.yellow:a.style==='position'?C.orange:C.white;
  b.rect(0,0,128,2,c);b.rect(0,62,128,2,c);b.text(1,4,m.source||'REPLAY',C.muted,1,126,'center');
  const title=a.title==='VIRTUAL SC'?'VSC':a.title;

@@ -61,6 +61,10 @@ const sets={
  stints:[{driver_number:4,lap_start:1,lap_end:6,tyre_age_at_start:0,compound:'MEDIUM'}],
  pit:[],weather:[{date:iso(-20000),air_temperature:19,track_temperature:26,rainfall:0,humidity:71}]
 };
+// Practice timing uses completed laps only and excludes pit-out laps.
+const practice={...session,name:'Practice 1',type:'Practice'};
+const practiceFrame=buildFrame(practice,{...sets,laps:[...sets.laps,{driver_number:81,lap_number:7,lap_duration:75,date_start:iso(-1000),is_pit_out_lap:false},{driver_number:81,lap_number:8,lap_duration:70,date_start:iso(-100000),is_pit_out_lap:true}]},now);
+assert.equal(practiceFrame.kind,'timed');assert.equal(practiceFrame.timingBenchmark.code,'NOR');assert.equal(practiceFrame.timingBenchmark.best,91.123);
 let calls=[];
 globalThis.fetch=async(url,opts)=>{
  const u=new URL(url);calls.push([u.pathname,u.search]);

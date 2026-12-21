@@ -114,8 +114,8 @@ export function sessionStatus(session,control,now=Date.now()){
  }
  return {flag,displayFlag:flag==='GREEN'&&yellowSectors.size?'YELLOW':flag,started,aborted,finishedAt,phase,phaseStart,phaseFinished,qual};
 }
-function bestLap(laps,phaseStart){
- return laps.filter(x=>num(x.lap_duration)&&x.lap_duration>0&&!x.is_pit_out_lap&&(!phaseStart||clock(x.date_start)>=phaseStart)).reduce((best,x)=>best===null||x.lap_duration<best?x.lap_duration:best,null);
+function bestLap(laps,phaseStart,now){
+ return laps.filter(x=>num(x.lap_duration)&&x.lap_duration>0&&!x.is_pit_out_lap&&Number.isFinite(clock(x.date_start))&&clock(x.date_start)+x.lap_duration*1000<=now&&(!phaseStart||clock(x.date_start)>=phaseStart)).reduce((best,x)=>best===null||x.lap_duration<best?x.lap_duration:best,null);
 }
 function classifyKind(session){return /race|sprint/i.test(session.name+' '+session.type)&&!/qualifying|shootout/i.test(session.name+' '+session.type)?'race':'timed'}
 export function buildFrame(session,sets,now=Date.now()){
@@ -124,7 +124,7 @@ export function buildFrame(session,sets,now=Date.now()){
  const positions=latestByDriver(position),interval=latestByDriver(intervals),lapMap=new Map();
  for(const x of laps){const n=Number(x.driver_number);if(!lapMap.has(n))lapMap.set(n,[]);lapMap.get(n).push(x)}
  const raw=drivers.map(d=>{
-  const n=Number(d.driver_number),ls=lapMap.get(n)||[],lap=ls.reduce((m,x)=>Math.max(m,Number(x.lap_number)||0),0),best=bestLap(ls,kind==='timed'&&status.qual?status.phaseStart:null);
+  const n=Number(d.driver_number),ls=lapMap.get(n)||[],lap=ls.reduce((m,x)=>Math.max(m,Number(x.lap_number)||0),0),best=bestLap(ls,kind==='timed'&&status.qual?status.phaseStart:null,now);
   const p=positions.get(n),i=interval.get(n);const s=stints.filter(x=>Number(x.driver_number)===n&&Number(x.lap_start)<=Math.max(1,lap)).sort((a,b)=>Number(a.lap_start)-Number(b.lap_start)).at(-1);
   const color=/^[0-9a-f]{6}$/i.test(d.team_colour||'')?'#'+d.team_colour:'#a5a8ad';
   return {n,code:String(d.name_acronym||d.broadcast_name||n).slice(0,8),name:d.full_name||'',team:d.team_name||'',color,position:num(p?.position)&&p.position>0?p.position:null,lap:lap||null,best,gap:kind==='race'?(i?.gap_to_leader??null):null,interval:i?.interval??null,st:s?[Number(s.lap_start)||1,Number(s.lap_end)||null,s.compound||'',Number(s.tyre_age_at_start)||0]:null,pit:Array.isArray(sets.pit)?pit.filter(x=>Number(x.driver_number)===n).length:null,status:null};
@@ -144,7 +144,7 @@ export function buildFrame(session,sets,now=Date.now()){
  else if(evidence&&now>=start-2*MIN)state='active';
  // Timed phases can end independently; phase 1/2 is not the end of qualifying.
  const trackFlag=state==='active'?status.flag:state==='finishing'||state==='ended'?'CHEQUERED':'UNKNOWN';
- return {state,session,kind,phase:status.phase,phaseFinished:status.phaseFinished,flag:trackFlag,displayFlag:state==='active'?status.displayFlag:trackFlag,lap:Math.max(0,...raw.map(x=>x.lap||0))||null,rows:raw,fastest:ranked[0]||null,
+ return {state,session,kind,phase:status.phase,phaseFinished:status.phaseFinished,flag:trackFlag,displayFlag:state==='active'?status.displayFlag:trackFlag,lap:Math.max(0,...raw.map(x=>x.lap||0))||null,rows:raw,fastest:ranked[0]||null,timingBenchmark:kind==='timed'&&(!status.qual||status.phase&&status.phaseStart)?ranked[0]||null:null,
   elapsed:Math.max(0,Math.floor((now-start)/1000)),weather:weatherLast?[elapsed(weatherLast.date,start),weatherLast.air_temperature,weatherLast.track_temperature,weatherLast.rainfall,weatherLast.humidity]:null,
   events:control.slice(-12).map(x=>[elapsed(x.date,start),String(x.message||''),x.category||'',x.flag||null,x.lap_number??null]),
   controlEvents:control.filter(x=>{

@@ -12,7 +12,7 @@ function heartbeat(x,revision){
  if(!plain(x))return null;
  return {seenAt:now(),appliedRevision:Number.isSafeInteger(x.appliedRevision)?Math.max(0,Math.min(revision,x.appliedRevision)):0,mode:safeLabel(x.mode,25),page:safeLabel(x.page,40),display:x.display===true,brightness:Number.isInteger(x.brightness)?Math.max(0,Math.min(100,x.brightness)):null,roster:Shared.roster(x.roster)};
 }
-function publicState(s){return s?{revision:s.revision,settings:s.settings,updatedAt:s.updatedAt,display:s.display||null}:null}
+function publicState(s){return s?{revision:s.revision,settings:Shared.snapshot(s.settings),updatedAt:s.updatedAt,display:s.display||null}:null}
 export function fileStore(path){
  let gate=Promise.resolve();
  const read=async()=>{try{return await readFile(path,'utf8')}catch(e){if(e.code==='ENOENT')return null;throw e}};
@@ -54,9 +54,9 @@ export function createRemoteHandler({key,store,local=false}){
     const old=await store.get(),state=old===null?null:JSON.parse(old);
     if(op==='read')return reply({state:publicState(state),pollSeconds:local?4:12});
     if(!state&&op!=='link')return reply({error:'Link the display first using its Settings → Phone remote section.'},409);
-    let s=state||{revision:1,settings:null,updatedAt:now(),display:null};
+    let s=state?{...state,settings:Shared.snapshot(state.settings)}:{revision:1,settings:null,updatedAt:now(),display:null};
     if(op==='link'&&!state){
-     try{const p=Shared.patch(body.settings);if(Object.keys(p).length!==Shared.keys.length)throw Error('Incomplete settings.');s.settings=Shared.check(Shared.snapshot(p))}catch(e){return reply({error:e.message},400)}
+     try{const p=Shared.patch(body.settings);if(Shared.keys.some(k=>k!=='timingAlerts'&&!Object.hasOwn(p,k)))throw Error('Incomplete settings.');s.settings=Shared.check(Shared.snapshot(p))}catch(e){return reply({error:e.message},400)}
     }
     if(op==='patch'||op==='sync'){
      if(op==='patch'&&body.expectedRevision!==s.revision)return reply({error:'Settings changed on another device. Review and save again.',state:publicState(s)},409);

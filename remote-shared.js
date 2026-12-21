@@ -4,8 +4,8 @@
  const durations=[0,5,8,10,15,20,30,45,60];
  const rotation={leaderboard:20,team:10,strategy:8,weather:5,control:10,map:15,countdown:15,drivers:15,teams:15,results:15};
  const labels={leaderboard:'Leaderboard',team:'Following',strategy:'Tyre strategy',weather:'Track conditions',control:'Race control',map:'Circuit map',countdown:'Countdown',drivers:'Driver standings',teams:'Constructor standings',results:'Latest results'};
- const base={team:'McLaren',followMode:'favourite',followTeam:'',followDrivers:[],brightness:100,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,nightSleep:false,displayAuto:true,displayRows:'5',displayStyle:'led',raceAlerts:true,delay:0,keepAwake:false,rotationSeconds:rotation};
- const keys=Object.keys(base),bools=['nightDimming','nightSleep','displayAuto','raceAlerts','keepAwake'];
+ const base={team:'McLaren',followMode:'favourite',followTeam:'',followDrivers:[],brightness:100,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,nightSleep:false,displayAuto:true,displayRows:'5',displayStyle:'led',raceAlerts:true,timingAlerts:true,delay:0,keepAwake:false,rotationSeconds:rotation};
+ const keys=Object.keys(base),bools=['nightDimming','nightSleep','displayAuto','raceAlerts','timingAlerts','keepAwake'];
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const obj=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
  const str=(x,max=60)=>typeof x==='string'&&x.length<=max&&!/[\u0000-\u001f\u007f]/.test(x);

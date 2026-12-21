@@ -2,7 +2,7 @@
  const R=globalThis.PitWallRemote,$=id=>document.getElementById(id);
  let key=R.getKey('phone'),state=null,baseline=null,baselineRevision=0,draft=null,roster=[],fallback=[],busy=false,epoch=0,nextPoll=0,pollSeconds=12,wantedRevision=0,dirty=false;
  const enums=['team','followMode','followTeam','displayRows','displayStyle','nightStart','nightEnd'];
- const checks=['displayAuto','raceAlerts','keepAwake','nightDimming','nightSleep'];
+ const checks=['displayAuto','raceAlerts','timingAlerts','keepAwake','nightDimming','nightSleep'];
  const numbers=['brightness','delay','nightBrightness'];
  function node(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
  function setMessage(msg,tone=''){const el=$('saveStatus');el.textContent=msg;el.dataset.tone=tone}

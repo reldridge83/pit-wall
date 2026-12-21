@@ -90,6 +90,14 @@ assert.match(entries(f('weather',{flag:'VSC',alert:{style:'sc',title:'VIRTUAL SC
 assert.match(entries(f('leaderboard',{flag:'GREEN',alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/GREEN.*MCLAREN/);
 assert.doesNotMatch(entries(f('leaderboard',{flag:'RED',stale:true,alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/SESSION SUSPENDED/);
 assert.deepEqual(pixel(f('leaderboard',{flag:'RED',stale:true}),103,0),L.C.muted);
+// Dedicated timing popup headlines, colours and full three-decimal time on 128×64.
+const leader=f('weather',{alert:{type:'timing',style:'leader',title:'NEW LEADER',driver:'NOR',previous:'PIA'}});
+assert.match(entries(leader),/NEW LEADER.*NOR P1.*PREVIOUS: PIA/);
+assert.deepEqual(pixel(leader,127,0),L.C.orange);
+const fastest=f('team',{alert:{type:'timing',style:'fastest',title:'FASTEST LAP',driver:'PIA',value:'1:24.995',context:'Q3',improvement:'-0.272s'}});
+assert.match(entries(fastest),/FASTEST LAP.*PIA.*1:24.995.*Q3 -0.272S/);
+assert.deepEqual(pixel(fastest,127,0),L.C.purple);
+for(let x=0;x<128;x++){assert.deepEqual(pixel(fastest,x,33),[0,0,0]);assert.deepEqual(pixel(fastest,x,55),[0,0,0]);}
 // Large letterforms remain native matrix pixels. Check P's bowl and the
 // diagonal of 2 at 3× scale, plus the round degree symbol at 2× scale.
 const typography=f('team',{followTitle:'Ferrari',follow:[{position:2,code:'HAM',color:'#ff4545',value:'+5.361',tyre:'I',pit:0},{position:15,code:'LEC',color:'#ff4545',value:'+41.447',tyre:'M',pit:0}]});

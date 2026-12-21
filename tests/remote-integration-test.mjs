@@ -43,12 +43,12 @@ try{
  assert.equal(phone.el('team').value,'McLaren');assert.equal(phone.el('displayAuto').checked,false);assert.equal(Number(phone.el('rotation-map').value),15);
  // Independent phone sends changes through API, not its localStorage.
  phone.el('followMode').value='drivers';phone.el('followDriver1').value='PIA';phone.el('followDriver2').value='NOR';
- phone.el('brightness').value='65';phone.el('nightSleep').checked=true;phone.el('rotation-map').value='30';phone.el('settingsForm').oninput();
+ phone.el('brightness').value='65';phone.el('nightSleep').checked=true;phone.el('timingAlerts').checked=false;phone.el('rotation-map').value='30';phone.el('settingsForm').oninput();
  assert.equal(phone.el('save').disabled,false);
  await phone.el('settingsForm').onsubmit({preventDefault(){}});
  assert.match(phone.el('saveStatus').textContent,/Saved/);
  assert.equal(display.run('settings.brightness'),100);
- await display.run('syncRemoteDisplay()');assert.equal(display.run('settings.brightness'),65);assert.equal(display.run('settings.nightSleep'),true);
+ await display.run('syncRemoteDisplay()');assert.equal(display.run('settings.brightness'),65);assert.equal(display.run('settings.nightSleep'),true);assert.equal(display.run('settings.timingAlerts'),false);
  assert.equal(display.run('settings.followDrivers.join(" + ")'),'PIA + NOR');assert.equal(display.run('rotationDuration("map")'),30);
  assert.equal(display.run('run.race.t'),2400);assert.equal(display.run('mode'),'race');assert.equal(display.run('settings.display'),true);
  assert.equal(display.run('nightSleeping(new Date(2026,11,21,23,0))'),true);
