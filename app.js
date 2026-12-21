@@ -8,7 +8,7 @@ const gap=v=>typeof v==='string'?v:finite(v)?(v===0?'0.000':'+'+Math.abs(v).toFi
 const actualDate=x=>new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(x));
 const rotationDefaults=Object.freeze({leaderboard:20,team:10,strategy:8,weather:5,control:10,map:15,countdown:15,drivers:15,teams:15,results:15});
 const rotationOptions=[0,5,8,10,15,20,30,45,60];
-const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayStyle:'led',displayRows:'5',displayAuto:true,rotationSeconds:rotationDefaults,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,lastMode:'race',raceId:9947,followMode:'favourite',followTeam:'',followDrivers:[]};
+const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayStyle:'led',displayRows:'5',displayAuto:true,rotationSeconds:rotationDefaults,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,nightSleep:false,lastMode:'race',raceId:9947,followMode:'favourite',followTeam:'',followDrivers:[]};
 let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('pitwall-v1-settings')||'{}')}}catch{}
 if(settings.rows==='20')settings.rows='30';
 let ledAlert=null,ledAlertQuietUntil=0,ledControlClock={key:"",start:0};
@@ -42,12 +42,13 @@ async function getData(kind,options={}){
  if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');return data[kind]=await r.json()}
 function loadCatalog(){if(!raceCatalog().some(x=>x.id===Number(settings.raceId))){settings.raceId=9947;persistSettings()}}
 
-function persistSettings(){try{localStorage.setItem('pitwall-v1-settings',JSON.stringify(settings))}catch{}}
+function persistSettings(){try{localStorage.setItem('pitwall-v1-settings',JSON.stringify(settings))}catch{};recordRemoteChanges()}
 function save(){persistSettings();applyBrightness();if(!settings.raceAlerts)clearAlert();if(mode==='auto'){selectAutoFrame();renderAuto()}else if(settings.display){ensureDisplayPage();renderDisplay()}else if(mode==='season')renderSeason();else if(data[mode])renderReplay();syncWake()}
 function clockMinutes(value){const m=/^(\d{2}):(\d{2})$/.exec(value||'');return m&&Number(m[1])<24&&Number(m[2])<60?Number(m[1])*60+Number(m[2]):null}
 function isNightAt(date,opts=settings){const a=clockMinutes(opts.nightStart),b=clockMinutes(opts.nightEnd);if(!opts.nightDimming||a===null||b===null||a===b)return false;const n=date.getHours()*60+date.getMinutes();return a<b?n>=a&&n<b:n>=a||n<b}
 function effectiveBrightness(date=new Date(),opts=settings){const manual=Math.max(15,Math.min(100,Number(opts.brightness)||100));return isNightAt(date,opts)?Math.min(manual,Math.max(15,Math.min(100,Number(opts.nightBrightness)||35))):manual}
-function applyBrightness(){const night=isNightAt(new Date()),level=effectiveBrightness();$('dim').style.opacity=(100-level)/100;$('brightnessStatus').textContent=(night?'Night schedule active':'Day brightness')+' · '+level+'% effective'}
+function nightSleeping(date=new Date(),opts=settings){return !!(opts.display&&opts.nightSleep&&isNightAt(date,opts))}
+function applyBrightness(){const night=isNightAt(new Date()),level=effectiveBrightness(),asleep=nightSleeping();document.body.dataset.nightSleep=String(asleep);$('dim').style.opacity=(100-level)/100;$('brightnessStatus').textContent=asleep?'Night schedule active · display blank':(night?'Night schedule active':'Day brightness')+' · '+level+'% effective'}
 
 async function syncWake(){try{if(settings.keepAwake&&'wakeLock'in navigator&&document.visibilityState==='visible'&&!wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>wakeLock=null)}else if(!settings.keepAwake&&wakeLock){await wakeLock.release();wakeLock=null}}catch{}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWake()});
@@ -309,7 +310,7 @@ function updateDisplayToggle(){
  $('display').title=settings.display?'Return to detailed dashboard':'Switch to dedicated display mode';
 }
 function toggleDisplay(){
- settings.display=!settings.display;clearAlert(true);persistSettings();updateDisplayToggle();
+ settings.display=!settings.display;clearAlert(true);persistSettings();updateDisplayToggle();applyBrightness();
  displayRotated=Date.now();ensureDisplayPage();
  if(!data[mode]){if(mode==='race')changeMode('race');return;}
  if(mode==='auto'){autoLayout();renderAuto();return}
@@ -651,8 +652,10 @@ async function changeMode(kind){
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>changeMode(b.dataset.mode));document.querySelector('.brand').onclick=e=>{e.preventDefault();changeMode('race')};
 function populateSettings(){
+ const teamOptions=[...new Set(['McLaren','Ferrari','Mercedes','Red Bull Racing','Williams',...(data.season?.drivers||[]).map(x=>x.team),...followRoster().map(x=>x.team),settings.team].filter(x=>x&&x!=='none'))];
+ $('team').innerHTML=teamOptions.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'<option value="none">None</option>';
  for(const k of ['rows','team','brightness','delay','displayStyle','displayRows','nightStart','nightEnd','nightBrightness'])$(k).value=String(settings[k]);
- for(const k of ['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'])$(k).checked=!!settings[k];
+ for(const k of ['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming','nightSleep'])$(k).checked=!!settings[k];
  for(const page of Object.keys(rotationDefaults)){
   const select=$('rotation-'+page);
   if(!select.innerHTML)select.innerHTML=rotationOptions.map(n=>'<option value="'+n+'">'+(n===0?'Off':n+' seconds')+'</option>').join('');
@@ -662,7 +665,7 @@ function populateSettings(){
 }
 $('settings').onclick=()=>{populateSettings();$('settingsDialog').showModal()};
 $('followMode').onchange=updateFollowFields;$('followApply').onclick=applyFollowSelection;$('followCancel').onclick=()=>{$('followDialog').close();$('followPicker')?.focus?.({preventScroll:true})};$('followDialog').onclose=()=>{displayRotated=Date.now()};
-for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayStyle','displayRows','displayAuto','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'].includes(id)?$(id).checked:['brightness','delay','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','team'].includes(id))displayRotated=Date.now();if(id==='displayStyle'){clearAlert(true);displayRotated=Date.now();refreshDisplayAppearance()}populateSettings();save()})}
+for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayStyle','displayRows','displayAuto','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness','nightSleep']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming','nightSleep'].includes(id)?$(id).checked:['brightness','delay','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','team'].includes(id))displayRotated=Date.now();if(id==='displayStyle'){clearAlert(true);displayRotated=Date.now();refreshDisplayAppearance()}populateSettings();save()})}
 for(const page of Object.keys(rotationDefaults))$('rotation-'+page).addEventListener('input',()=>{
  const n=Number($('rotation-'+page).value);
  if(rotationOptions.includes(n)){settings.rotationSeconds={...rotationDefaults,...settings.rotationSeconds,[page]:n};displayRotated=Date.now();populateSettings();save()}
@@ -673,5 +676,60 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&run[mode]&&!$('sett
 setInterval(()=>{const now=performance.now(),dt=Math.max(0,(now-lastTick)/1000);lastTick=now;if(run[mode]?.playing&&data[mode]){const r=run[mode];const before=replayTime(data[mode],r);r.t=Math.min(data[mode].duration+settings.delay,r.t+Math.min(dt,2)*r.speed);const after=replayTime(data[mode],r);if(r.t>=data[mode].duration+settings.delay)r.playing=false;processReplayAlerts(data[mode],before,after,mode);renderReplay()}if(alertExpires&&Date.now()>=alertExpires){clearAlert();if(isLED())renderDisplay()}},300);
 setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!ledAlertActive()&&!$('settingsDialog').open&&!$('followDialog').open&&displayRotationDue())advanceDisplay(1,true);else if(mode==='season'&&displayPage==='countdown'||(isLED()||displayPage==='map')&&!run[mode]?.playing)renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
 $('display').onclick=()=>toggleDisplay();$('unlockLive').onclick=()=>doLiveSetup('unlock');$('testLive').onclick=()=>doLiveSetup('test');$('lockLive').onclick=()=>doLiveSetup('lock');$('checkLive').onclick=()=>{liveSetupMessage('Checking configuration…');checkConfiguration(true).then(()=>liveSetupMessage('Configuration check complete.'))};
+/* Remote pairing is opt-in. Keep the display's selected session and playback local. */
+const remoteShared=globalThis.PitWallRemote;
+let remoteKey=remoteShared?.getKey('display')||'',remoteBaseline=remoteShared?.snapshot(settings),remotePending={},remoteApplied=0,remoteBusy=false,remoteNext=0,remotePoll=12,remoteEpoch=0,remoteApplying=false;
+function remoteStatus(message){if($('remoteLinkStatus'))$('remoteLinkStatus').textContent=message}
+function storeRemotePending(){try{localStorage.setItem('pitwall-remote-pending',JSON.stringify(remotePending))}catch{}}
+if(remoteKey){try{remotePending=remoteShared.patch(JSON.parse(localStorage.getItem('pitwall-remote-pending')||'{}'))}catch{}}
+function recordRemoteChanges(){
+ // Startup and older offline-cached versions may not yet have the remote helper.
+ if(typeof remoteShared==='undefined'||!remoteShared||!remoteKey||remoteApplying)return;
+ const next=remoteShared.snapshot(settings),p=remoteShared.diff(remoteBaseline,next);
+ if(['followMode','followTeam','followDrivers'].some(k=>Object.hasOwn(p,k)))for(const k of ['followMode','followTeam','followDrivers'])p[k]=next[k];
+ if(Object.keys(p).length){remotePending={...remotePending,...p};storeRemotePending();remoteNext=0}
+ remoteBaseline=next;
+}
+function remoteHeartbeat(){
+ const roster=followRoster();
+ return {appliedRevision:remoteApplied,mode:mode==='auto'?'Auto / Live':mode==='qual'?'Qualifying':mode==='season'?'Season':'Race replay',page:settings.display?displayLabels[displayPage]:'Dashboard',display:!!settings.display,brightness:nightSleeping()?0:effectiveBrightness(),roster:remoteShared.roster(roster.length?roster:data.season?.drivers||[])};
+}
+function applyRemoteState(state){
+ if(!state?.settings)return;
+ const next={...remoteShared.snapshot(state.settings),...remotePending},before=remoteShared.snapshot(settings),changes=remoteShared.diff(before,next);
+ remoteApplied=state.revision;
+ if(!Object.keys(changes).length){remoteBaseline=next;return}
+ remoteApplying=true;
+ try{
+  Object.assign(settings,next);remoteBaseline=next;
+  if(Object.keys(changes).some(k=>['displayAuto','rotationSeconds','followMode','followTeam','followDrivers','team','displayStyle'].includes(k)))displayRotated=Date.now();
+  if(changes.displayStyle){clearAlert(true);refreshDisplayAppearance()}
+  populateSettings();save();
+ }finally{remoteApplying=false}
+}
+async function syncRemoteDisplay(linkKey){
+ if(remoteBusy||!remoteShared||!(linkKey||remoteKey))return;
+ const linking=!!linkKey,key=linkKey||remoteKey,epoch=remoteEpoch,sent=linking?{}:remotePending;
+ if(!linking)remotePending={};
+ remoteBusy=true;remoteNext=Date.now()+remotePoll*1000;
+ try{
+  const result=await remoteShared.request(linking?'link':'sync',key,linking?{settings:remoteShared.snapshot(settings),display:{...remoteHeartbeat(),appliedRevision:0}}:{patch:sent,display:remoteHeartbeat()});
+  if(epoch!==remoteEpoch)return;
+  if(linking){remoteKey=key;remoteShared.setKey('display',key);remotePending={};$('remoteKey').value=''}
+  remotePoll=result.pollSeconds||12;applyRemoteState(result.state);storeRemotePending();
+  remoteStatus('Linked · phone settings synced');remoteNext=Date.now()+remotePoll*1000;
+ }catch(e){
+  if(epoch!==remoteEpoch)return;
+  if(!linking){remotePending={...sent,...remotePending};storeRemotePending()}
+  remoteStatus((linking?'Could not link: ': 'Link unavailable: ')+e.message);remoteNext=Date.now()+Math.max(12,remotePoll)*1000;
+ }finally{remoteBusy=false}
+}
+if(remoteShared){
+ $('linkRemote').onclick=()=>{const key=$('remoteKey').value.trim();if(!key){remoteStatus('Enter your private pairing key.');return}if(key.length<24){remoteStatus('The pairing key must have at least 24 characters.');return}if(remoteBusy){remoteStatus('Please wait for the current sync.');return}remoteStatus('Connecting…');syncRemoteDisplay(key)};
+ $('unlinkRemote').onclick=()=>{remoteEpoch++;remoteKey='';remoteShared.setKey('display','');remotePending={};storeRemotePending();remoteApplied=0;remoteStatus('Not linked · settings stay on this display')};
+ if(remoteKey)remoteStatus('Linked · reconnecting…');
+ setInterval(()=>{if(remoteKey&&Date.now()>=remoteNext)syncRemoteDisplay()},1000);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&remoteKey)remoteNext=0});
+}
 populateSettings();applyBrightness();syncWake();updateDisplayToggle();changeMode(['race','qual','season','auto'].includes(settings.lastMode)?settings.lastMode:'race');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

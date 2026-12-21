@@ -1,6 +1,40 @@
-# Pit Wall v1.6.0
+# Pit Wall v1.7.0
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.7.0 — Pit Wall Remote for iPhone 13
+
+A separate mobile-first web app at **/remote.html**. It provides Drivers, Screens and Brightness sections, 44px or larger primary touch targets, a distinct Home Screen icon, and explicit Apply / Discard actions. It controls the display profile, not the phone's brightness or playback. Existing dashboard, replay and circuit-map views are preserved.
+
+- Choose favourite team, another team, or up to two drivers. Driver options use the linked display's current roster; the saved season roster is the fallback. Configure race and between-race page rotation, leader rows, flag alerts, appearance, broadcast delay and keep-awake. Set day/night brightness and an overnight display-blanking schedule. The display's local clock governs the schedule. Equal start/end disables it; blanking applies only to dedicated display content, never to the settings UI or the phone. Timing and rotation continue while blanked.
+- Settings are shared through a private, durable profile. The display publishes its current settings the first time it links to a new profile. On later connections the stored profile takes precedence. An explicitly linked display polls the profile, and its local setting changes are synced too. Only settings in the allowlist are shared: credentials, selected historical session, playback time, replay speed, and mode are not. Pairing keys are separate from OpenF1 credentials. The phone can edit the stored profile with the display offline, then it applies on reconnect. Stale phone edits prompt for review rather than silently overriding newer changes. Settings are confirmed as applied when the display acknowledges the revision.
+- One profile per pairing key; use one primary linked display. Other linked browsers share its settings; the status card describes the most recent display heartbeat.
+- The local browser preview controls visual dimming/blanking. Actual HUB75 hardware brightness and automatic startup will be part of the Pi integration. The iPhone uses a web app, not a native App Store app.
+
+### Recommended: free home-Wi-Fi test on Windows, then Raspberry Pi
+
+1. Extract the entire ZIP into a new folder. Keep every directory. Install Node.js 22 LTS or newer from https://nodejs.org/ if it is not already installed.
+2. Double-click **Start-PitWall.cmd** (or run `node server/local.mjs` in a terminal from the extracted folder). Leave the terminal open. If Windows asks about firewall access, allow only trusted **private networks**, never public networks. Do not port-forward the server.
+3. Open the printed **Display** address on the PC (normally http://localhost:8765/). Choose Display and then Settings → Phone remote. Copy the printed private pairing key and press **Link display**. This seeds a new settings profile or loads an existing one.
+4. On Max's iPhone 13, connected to the same home Wi-Fi, open the printed **iPhone** address in Safari (e.g. http://192.168.1.42:8765/remote.html; use your actual computer's IPv4 address). If multiple addresses are printed use the home Wi-Fi/Ethernet adapter's address. If the iPhone cannot connect, check that the PC and phone are on the same non-guest network, the server is still running and Windows allows the private connection. The PC address may change if DHCP changes; reserve an address in the router if needed.
+5. Enter the same key and Connect. Change a setting and press Apply to display. The display polls every ~4 seconds, and its next heartbeat confirms application. In Safari choose Share → Add to Home Screen; select Open as Web App if offered. Launch Pit Wall Remote from the icon. Browser and iOS versions may differ; a local HTTP address can be a Home Screen shortcut without all HTTPS PWA features.
+6. Leave the PC running while testing. The generated key and settings profile are stored in the user's home folder under `.pitwall` and survive server restarts. Do not upload or share the key. The same Node server can be used on Raspberry Pi; the physical LED driver is not yet included. Local HTTP is unencrypted, so use it only on your own trusted private network. No external remote-control account or subscription is needed; historical replay and the test-drive mode work independently of live access.
+
+### Optional: use the existing Vercel site instead (including outside home Wi-Fi)
+
+The Vercel deployment needs persistent storage because serverless executions cannot reliably retain shared settings in memory or local files. Normal historical replay remains available without this setup. Use a Redis REST database (e.g. Upstash Redis) and check its plan/usage limits before enabling continuous cloud polling. Configure the following **server-side** environment variables on Vercel, never in GitHub or client JavaScript:
+
+- `PITWALL_REMOTE_KEY`: independently generated high-entropy random key (24–256 characters; e.g. run `node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`). Do not reuse the live-access key.
+- `UPSTASH_REDIS_REST_URL`: HTTPS REST endpoint from the database.
+- `UPSTASH_REDIS_REST_TOKEN`: database REST token with read/write access.
+
+Redeploy. On the existing website enter the private remote key under Settings → Phone remote → Link display. On the iPhone visit the same site at /remote.html (Vercel clean URLs may redirect to /remote), enter the same key, then Add to Home Screen. A phone and display must use the **same** server/profile, not one on Vercel and the other on the local PC. Cloud profile polling is approximately 12 seconds while the display is linked; acknowledgement may take another poll. A linked cloud display produces ongoing database/API requests, so the free home-network path is recommended for always-on use. The cloud data transport is tested with mocked Redis responses, not a provisioned production database. Live OpenF1 subscription setup is unchanged.
+
+### Upgrade and verification
+
+Extract and upload the full project contents, preserving paths. This adds `remote.html`, `remote.css`, `remote-ui.js`, `remote-shared.js`, `remote.webmanifest`, two remote icons, `api/remote.mjs`, `server/`, and `Start-PitWall.cmd`. Existing assets, race data and all four real circuit-map datasets remain unchanged. Commit, allow Vercel to redeploy, and hard-refresh the dashboard and phone. Footer should say **v1.7.0**.
+
+All six original regression suites plus `node tests/remote-test.mjs` and `node tests/remote-integration-test.mjs` test the shared profile contract, separate phone/display storage contexts, actual file-backed state, private pairing, conflict review, rotation, night scheduling, acknowledgement, and replay continuity. Local HTTP routes also smoke-tested. Actual iPhone Safari, physical LED matrix, configured cloud Redis and paid live race remain untested.
 
 ## v1.6.0 — genuine moving circuit maps
 - New **Circuit map** page in race/qualifying replay, Auto demo and configured live sessions, using the existing 128 × 64 framebuffer. The track centreline is derived from a validated completed lap in the **same session's** OpenF1 XYZ coordinate system (not an invented outline or estimated lap progress). Team-coloured cars use actual recorded XY samples. Followed drivers have distinct square/cross markers matching their footer keys; lap/phase and followed positions remain readable. Overlapping markers are not artificially offset.

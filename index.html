@@ -13,7 +13,7 @@
  <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.6.0 · Independent timing</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.7.0 · Independent timing</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
@@ -50,8 +50,17 @@
   <h3>Night dimming</h3>
   <label class="check-label"><input type="checkbox" id="nightDimming"> Dim automatically at night</label>
   <div class="night-times"><label>Start<input type="time" id="nightStart"></label><label>End<input type="time" id="nightEnd"></label></div>
+  <label class="check-label"><input type="checkbox" id="nightSleep"> Blank the dedicated display during night hours</label>
   <label>Night brightness <span id="nightValue"></span><input id="nightBrightness" type="range" min="15" max="100" step="5"><small>Uses the device's local clock and dims the app, not hardware backlighting. Equal start and end times disable scheduling.</small></label>
   <small id="brightnessStatus"></small>
+ </section>
+ <section class="settings-group" id="phoneRemoteSettings">
+  <h3>Phone remote</h3>
+  <p class="remote-settings-note">Link this display to Max’s iPhone using a private pairing key. The phone and display must open the same Pit Wall server.</p>
+  <label>Pairing key<input type="password" id="remoteKey" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Private remote key"></label>
+  <div class="remote-settings-actions"><button type="button" id="linkRemote" class="primary">Link display</button><button type="button" id="unlinkRemote" class="secondary">Unlink</button></div>
+  <small id="remoteLinkStatus" role="status">Not linked</small>
+  <a class="remote-settings-link" href="remote.html" target="_blank" rel="noopener">Open phone remote ↗</a>
  </section>
  <div class="notice"><strong>Live timing is optional.</strong> Auto / Live requires a configured OpenF1 account for live access. Replay and the saved season calendar remain free. Your delay setting is applied to the live buffer as well.</div>
  <div class="dialog-actions"><button id="resetSettings" class="secondary" type="button">Reset settings</button><button value="close" class="primary">Done</button></div>
@@ -91,5 +100,6 @@
 <script src="archive.js"></script>
 <script src="circuit.js"></script>
 <script src="led.js"></script>
+<script src="remote-shared.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>

@@ -255,3 +255,15 @@ body.led-mode{background:#080a0d!important;--bg:#080a0d;--track-panel:#101318;--
 .circuit-stage .led-bezel{width:min(100%,1000px,calc(190dvh - 210px));max-width:100%;margin:auto;padding:10px;background:#111316;border:1px solid #393d43;border-radius:8px}
 .circuit-stage .led-pixels{display:block;width:100%;height:auto;aspect-ratio:2/1;background:#07090b}
 @media(max-width:650px){.circuit-stage .led-bezel{width:100%}}
+
+/* v1.7: opt-in phone settings and scheduled blackout within the dedicated display. */
+.remote-settings-note{color:var(--muted);font-size:12px;line-height:1.5;margin:0}
+.remote-settings-actions{display:flex;gap:8px;flex-wrap:wrap}
+.remote-settings-actions button{min-height:44px}
+.remote-settings-link{color:var(--accent);font-size:13px;font-weight:750;text-decoration:underline;text-underline-offset:4px}
+#remoteKey{color:var(--text);background:#19222e;border:1px solid var(--line);border-radius:7px;min-height:44px;padding:10px;font-size:16px}
+#remoteLinkStatus{color:var(--muted);overflow-wrap:anywhere}
+body[data-night-sleep="true"].display-mode #displayStage,
+body[data-night-sleep="true"].display-mode #autoStage{background:#000}
+body[data-night-sleep="true"].display-mode #displayStage>*,
+body[data-night-sleep="true"].display-mode #autoStage>*{visibility:hidden}

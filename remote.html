@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101216"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Pit Wall Remote">
+<title>Pit Wall Remote</title>
+<link rel="manifest" href="remote.webmanifest"><link rel="apple-touch-icon" href="icons/remote-192.png"><link rel="stylesheet" href="remote.css">
+</head>
+<body>
+<div class="remote-shell">
+ <header class="remote-header">
+  <div class="remote-logo"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>PIT<span>WALL</span></span></div>
+  <a href="./" class="dashboard-link">Dashboard ↗</a>
+ </header>
+ <main>
+  <div class="hero"><h1>Display remote</h1><p>Control your Pit Wall.</p></div>
+  <section class="connection" aria-label="Display connection">
+   <div class="connection-top"><div class="connection-label"><span id="connectionDot" class="dot"></span><strong id="connectionTitle">Not linked</strong></div><button id="manageLink" type="button" class="plain" hidden>Disconnect</button></div>
+   <p id="connectionDetail" role="status">Enter the same private key used on your display.</p>
+   <form id="pairForm" class="pair-form">
+    <label for="pairKey">Pairing key</label><input type="password" id="pairKey" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Private remote key" required>
+    <button type="submit" id="pairButton" class="primary">Connect</button>
+    <small>On the display: Settings → Phone remote → Link display.</small>
+   </form>
+  </section>
+  <div id="controls" hidden>
+   <nav class="tabs" aria-label="Remote settings">
+    <button type="button" data-tab="drivers" class="selected" aria-pressed="true">Drivers</button>
+    <button type="button" data-tab="screens" aria-pressed="false">Screens</button>
+    <button type="button" data-tab="brightness" aria-pressed="false">Brightness</button>
+   </nav>
+   <form id="settingsForm" novalidate>
+    <section id="panel-drivers" class="tab-panel" aria-label="Drivers">
+     <div class="section-title"><h2>Who to follow</h2><p>Choose the team or drivers on your display.</p></div>
+     <div class="card">
+      <label class="field" for="team"><span>Favourite team</span><select id="team"></select></label>
+      <label class="field" for="followMode"><span>Follow</span><select id="followMode"><option value="favourite">Favourite team</option><option value="team">Choose a team</option><option value="drivers">Individual drivers</option></select></label>
+      <label class="field" for="followTeam" id="followTeamRow" hidden><span>Selected team</span><select id="followTeam"></select></label>
+      <div id="followDriverRows" hidden>
+       <label class="field" for="followDriver1"><span>Driver 1</span><select id="followDriver1"></select></label>
+       <label class="field" for="followDriver2"><span>Driver 2 (optional)</span><select id="followDriver2"></select></label>
+      </div>
+     </div>
+     <div class="focus-preview" id="focusPreview" aria-live="polite"></div>
+    </section>
+    <section id="panel-screens" class="tab-panel" aria-label="Screens" hidden>
+     <div class="section-title"><h2>Screen rotation</h2><p>Set which screens appear and how long they stay.</p></div>
+     <div class="card">
+      <label class="toggle-row"><span>Auto rotate<small>Off holds the current screen</small></span><input type="checkbox" id="displayAuto" role="switch"></label>
+      <label class="field" for="displayRows"><span>Leaderboard</span><select id="displayRows"><option value="5">Top 5</option><option value="8">Top 8</option><option value="10">Top 10</option></select></label>
+      <label class="toggle-row"><span>Race flag alerts<small>Brief red flag / SC / VSC pop-ups</small></span><input type="checkbox" id="raceAlerts" role="switch"></label>
+     </div>
+     <h3 class="group-label">During a session</h3><div class="card rotation" id="raceRotation"></div>
+     <h3 class="group-label">Between races</h3><div class="card rotation" id="seasonRotation"></div>
+     <p class="help">Off skips a screen during rotation. Race control can stay longer when a message needs more time.</p>
+     <details class="advanced"><summary>Other display settings</summary>
+      <div class="card">
+       <label class="field" for="displayStyle"><span>Display style</span><select id="displayStyle"><option value="led">LED matrix</option><option value="classic">Detailed</option></select></label>
+       <label class="range-field" for="delay"><span>Broadcast delay <output id="delayOut" for="delay"></output></span><input id="delay" type="range" min="0" max="120" step="5"></label>
+       <label class="toggle-row"><span>Keep display awake<small>Where supported by the display browser</small></span><input id="keepAwake" type="checkbox" role="switch"></label>
+      </div>
+     </details>
+    </section>
+    <section id="panel-brightness" class="tab-panel" aria-label="Brightness" hidden>
+     <div class="section-title"><h2>Brightness</h2><p>Set how bright the display is, not your phone.</p></div>
+     <div class="card">
+      <label class="range-field" for="brightness"><span>Day brightness <output id="brightnessOut" for="brightness"></output></span><input id="brightness" type="range" min="40" max="100" step="5"><span class="range-ends"><span>40%</span><span>100%</span></span></label>
+     </div>
+     <h3 class="group-label">Night schedule</h3>
+     <div class="card">
+      <label class="toggle-row"><span>Automatic night mode<small>Uses the display’s local clock</small></span><input type="checkbox" id="nightDimming" role="switch"></label>
+      <div id="nightControls">
+       <div class="time-fields"><label for="nightStart">From<input type="time" id="nightStart"></label><label for="nightEnd">Until<input type="time" id="nightEnd"></label></div>
+       <label class="toggle-row"><span>Blank display at night<small>Otherwise dims to the level below</small></span><input type="checkbox" id="nightSleep" role="switch"></label>
+       <label id="nightRange" class="range-field" for="nightBrightness"><span>Night brightness <output id="nightBrightnessOut" for="nightBrightness"></output></span><input id="nightBrightness" type="range" min="15" max="100" step="5"><span class="range-ends"><span>15%</span><span>100%</span></span></label>
+      </div>
+     </div>
+     <div class="schedule-preview" id="schedulePreview"></div>
+     <p class="help">The browser preview dims or blanks its screen area. Physical LED brightness will use these settings in the Pi build.</p>
+    </section>
+    <div class="save-bar">
+     <p id="saveStatus" role="status">No unsaved changes</p>
+     <div class="save-actions"><button type="button" id="discard" class="secondary" disabled>Discard</button><button type="submit" id="save" class="primary" disabled>Apply to display</button></div>
+    </div>
+   </form>
+  </div>
+ </main>
+ <footer>Independent Pit Wall · v1.7.0</footer>
+</div>
+<script src="remote-shared.js"></script><script src="remote-ui.js" defer></script>
+</body>
+</html>
