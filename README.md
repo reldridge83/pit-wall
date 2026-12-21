@@ -1,6 +1,11 @@
-# Pit Wall v1.4.5
+# Pit Wall v1.4.6
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.4.6 — distinct compact N
+- The small uppercase N now has a conventional descending diagonal between two vertical stems. It is four pixels wide instead of three, with the same five-pixel height and one-pixel letter gap. NOR, RAIN, GREEN and other labels are distinct from words containing M.
+- Compact alignment, clipping and message wrapping now measure actual pixel widths, so the new letter stays within existing panel boundaries and long race-control messages remain paginated. No other glyphs or display sizes have changed.
+- **Upgrade from v1.4.5:** extract and replace **led.js, index.html, sw.js and README.md**. Commit, allow Vercel to redeploy and hard-refresh. The dashboard footer should show **v1.4.6**.
 
 ## v1.4.5 — balanced labels and clear pit-stop counts
 - The leaderboard's DRY / RAIN / N/A indicator now uses the same 3 × 5 pixel font and baseline as the adjacent track temperature. White and blue colours are unchanged.

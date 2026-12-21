@@ -5,7 +5,7 @@
 const W=128,H=64;
 const C={white:[245,245,238],muted:[142,154,166],dim:[54,65,76],line:[30,43,55],orange:[255,130,30],green:[38,235,110],yellow:[255,203,32],red:[255,36,45],purple:[202,115,255],blue:[77,173,255]};
 const glyphs={
- A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34653',H:'55755',I:'72227',J:'11153',K:'55655',L:'44447',M:'57755',N:'57775',O:'25552',P:'75744',Q:'25573',R:'75655',S:'34616',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',
+ A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34653',H:'55755',I:'72227',J:'11153',K:'55655',L:'44447',M:'57755',N:[9,13,11,9,9],O:'25552',P:'75744',Q:'25573',R:'75655',S:'34616',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',
  '0':'75557','1':'26227','2':'71747','3':'71617','4':'55711','5':'74617','6':'74657','7':'71111','8':'75757','9':'75717',
  ' ':'00000','.':'00002',':':'02020','-':'00700','+':'02720','/':'11244','%':'51245','?':'71202','#':'57575','>':'42124','=':'07070','!':'22202',"'":'22000','°':'25200','~':'03500','_':'00007','&':'25453'
 };
@@ -26,18 +26,38 @@ function largeMetrics(s,h){
 }
 const clean=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[—–−]/g,'-').replace(/→/g,'>').replace(/…/g,'...').replace(/[^A-Z0-9 .:\-+/%?#>=!'°~_&]/g,' ').replace(/\s+/g,' ').trim();
 const colour=x=>/^#[0-9a-f]{6}$/i.test(x||'')?[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)):C.white;
-const width=(s,z=1)=>Math.max(0,(clean(s).length*4-1)*z);
-function crop(s,n){s=clean(s);return s.length>n?(n>3?s.slice(0,n-3)+'...':s.slice(0,n)):s}
-function wrap(s,n){const a=clean(s).split(' '),out=[];let line='';for(let word of a){while(word.length>n){if(line){out.push(line);line=''}out.push(word.slice(0,n));word=word.slice(n)}if(!word)continue;if(line&&(line.length+1+word.length>n)){out.push(line);line=word}else line+=(line?' ':'')+word}if(line)out.push(line);return out}
+// N needs four columns to distinguish the diagonal from an M or H.
+// Retain the original 5-pixel height and 1-pixel letter gap.
+const smallWidth=ch=>ch==='N'?4:3;
+const width=(s,z=1)=>Math.max(0,([...clean(s)].reduce((n,ch)=>n+smallWidth(ch)+1,0)-1)*z);
+function crop(s,max,z=1){
+ s=clean(s);if(width(s,z)<=max)return s;
+ const suffix=max>=16*z?'...':'';
+ while(s&&(width(s+suffix,z)>max))s=s.slice(0,-1);
+ return s?s+suffix:'';
+}
+function wrap(s,n){
+ const max=4*n-1,a=clean(s).split(' '),out=[];let line='';
+ for(let word of a){
+  while(width(word)>max){
+   if(line){out.push(line);line=''}
+   let count=1;while(count<word.length&&width(word.slice(0,count+1))<=max)count++;
+   out.push(word.slice(0,count));word=word.slice(count);
+  }
+  if(!word)continue;
+  if(line&&width(line+' '+word)>max){out.push(line);line=word}else line+=(line?' ':'')+word;
+ }
+ if(line)out.push(line);return out;
+}
 function make(){
  const pixels=new Uint8Array(W*H*3),entries=[];
  function dot(x,y,c){if(x>=0&&y>=0&&x<W&&y<H){let p=(y*W+x)*3;pixels.set(c,p)}}
  function rect(x,y,w,h,c){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)dot(i,j,c)}
  function text(x,y,s,c=C.white,z=1,max=W-x,align='left'){
-  s=crop(s,Math.max(0,Math.floor((max+z)/(4*z))));if(!s)return;
+  s=crop(s,max,z);if(!s)return;
   let len=width(s,z);if(align==='right')x+=max-len;else if(align==='center')x+=Math.floor((max-len)/2);
   entries.push(s);
-  for(let k=0;k<s.length;k++){const g=glyphs[s[k]]||glyphs['?'];for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(Number(g[j])&(4>>i))rect(x+k*4*z+i*z,y+j*z,z,z,c)}
+  for(const ch of s){const g=glyphs[ch]||glyphs['?'],w=smallWidth(ch);for(let j=0;j<5;j++)for(let i=0;i<w;i++)if(Number(g[j])&(1<<(w-1-i)))rect(x+i*z,y+j*z,z,z,c);x+=(w+1)*z}
  }
  function big(x,y,s,c,max,z=3,align='center'){
   s=clean(s);if(!s)return;
@@ -70,7 +90,7 @@ function statusBox(b,m){
  if(!m.flag&&!m.stale&&!m.waiting)return;
  const tag=m.stale?'STALE':flagLabel[m.flag]||'WAIT',c=m.stale?C.muted:flagColour(m.flag);
  b.rect(103,0,25,7,c);
- b.text(104,1,tag,[0,0,0],1,23,'center');
+ b.text(103,1,tag,[0,0,0],1,25,'center');
 }
 const pos=x=>x.position&&x.position<99?'P'+x.position:'-';
 const val=x=>x.value??'-';
@@ -122,14 +142,14 @@ function controlMessage(e,qual=false){
  // Display driver and decision first, then the reason in reading-sized chunks.
  let compact;
  const shortReason=reason.replace(/\s*\(\d{2}:\d{2}:\d{2}\)\s*$/,'').replace(/CAUSING A COLLISION/ig,'COLLISION').replace(/SAFETY CAR INFRINGEMENT/ig,'SC INFRINGE').replace(/YELLOW FLAG INFRINGEMENT/ig,'YELLOW FLAG').replace(/FAILING TO FOLLOW RACE DIRECTORS INSTRUCTIONS/ig,'DIRECTOR RULES');
- if(cars&&(kind==='PENALTY'||kind==='PENALTY SERVED')&&head.length<=14){
+ if(cars&&(kind==='PENALTY'||kind==='PENALTY SERVED')&&width(head)<=55){
   const lines=wrap(shortReason||detail||kind,14);
   // Always repeat the driver and penalty while cycling the reasons.
   compact=lines.map(line=>[head,line]);
- }else if(cars&&cars.length<=14&&['NO ACTION','POST SESSION','INVESTIGATION','INCIDENT NOTED','LAP DELETED','LAP RESTORED','WARNING'].includes(kind)){
+ }else if(cars&&width(cars)<=55&&['NO ACTION','POST SESSION','INVESTIGATION','INCIDENT NOTED','LAP DELETED','LAP RESTORED','WARNING'].includes(kind)){
   compact=[[cars,kind==='POST SESSION'?'INVEST LATER':kind]];
  }else compact=pageGroups(wrap(head||raw,14),2);
- return {e,kind,raw,important,compact,headline:(kind==='PENALTY'||kind==='PENALTY SERVED')&&cars&&head.length<=15?head:kind};
+ return {e,kind,raw,important,compact,headline:(kind==='PENALTY'||kind==='PENALTY SERVED')&&cars&&width(head)<=59?head:kind};
 }
 function controlEvents(events,qual=false){
  const selected=(events||[]).map(e=>controlMessage(e,qual)).filter(Boolean);

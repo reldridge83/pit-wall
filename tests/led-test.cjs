@@ -8,6 +8,17 @@ const entries=b=>b.entries.join(' '),pixel=(b,x,y)=>[...b.pixels.slice((y*128+x)
 for(const page of ['leaderboard','team','weather','control','countdown','drivers','teams','results'])chk(f(page));
 assert.match(entries(f('leaderboard')), /MCLAREN.*CONDITIONS.*CONTROL L25.*PIA 10S PEN.*SC INFRINGE/);
 assert.ok(f('leaderboard').entries.includes('10'));
+// Distinct 4×5 N: both upright stems, descending diagonal, a full gap,
+// and all remaining characters untruncated in driver and rainfall labels.
+const newN=f('leaderboard',{limit:5,rows:[{position:1,code:'NOR',color:'#ff8000',value:'LEADER'}]});
+const newM=f('leaderboard',{limit:5,rows:[{position:1,code:'MOR',color:'#ff8000',value:'LEADER'}]});
+const masks=(b,x,y,w)=>Array.from({length:5},(_,j)=>Array.from({length:w},(_,i)=>pixel(b,x+i,y+j).some(Boolean)?1:0).reduce((a,v)=>a*2+v,0));
+assert.deepEqual(masks(newN,13,16,4),[9,13,11,9,9]);
+assert.deepEqual(masks(newM,13,16,3),[5,7,7,5,5]);
+assert.deepEqual(masks(newN,17,16,1),[0,0,0,0,0]); // gap before O
+assert.deepEqual(masks(newN,124,40,4),[9,13,11,9,9]); // RAIN ends at right edge
+assert.ok(newN.entries.includes('NOR')&&newN.entries.includes('RAIN'));
+assert.ok(f('leaderboard',{flag:'CHEQUERED'}).entries.includes('FINISH'));
 assert.match(entries(f('weather')),/18°C.*24°C.*RAIN/);
 assert.match(entries(f('weather',{weather:null})),/--.*--.*NO DATA/);
 // Both renderers use the same rainfall observation, with real missing values
@@ -85,4 +96,4 @@ for(let y=47;y<58;y++)assert.deepEqual(pixel(wideGap,63,y),L.C.line);
 assert.match(entries(f('countdown',{next:null})),/CALENDAR.*UPDATE NEEDED/);
 assert.match(entries(f('countdown',{next:{circuit:'Suzuka',date:'2027-03-01T00:00:00Z'},now:Date.parse('2027-02-28T00:00:00Z')})),/SUZUKA.*01 DAYS/);
 console.log('PASS: 128×64 framebuffers, filtered race-control summaries, complete paginated decisions, leaderboard-only compact status box, conventional large glyphs, bounded alert model, stale feed override and countdown.');
-if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v145-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}
+if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v146-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}
