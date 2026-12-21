@@ -16,7 +16,7 @@ function normalize(meta,raw){
  const gather=(rows,fn)=>{const out={};for(const x of rows){const val=fn(x);if(val&&finite(val[0]))(out[x.driver_number]??=[]).push(val)}for(const values of Object.values(out))values.sort((a,b)=>a[0]-b[0]);return out};
  const statuses=[];
  for(const x of control){let f;const message=x.message||'',at=t(x.date);if(!finite(at))continue;
-  if(x.category==='SafetyCar'){if(/VIRTUAL SAFETY CAR/i.test(message))f='VSC';else if(/SAFETY CAR/i.test(message))f='SC'}
+  if(x.category==='SafetyCar'){if(/VIRTUAL SAFETY CAR|\bVSC\b/i.test(message))f='VSC';else if(/SAFETY CAR/i.test(message))f='SC'}
   else if(x.category==='Flag'&&x.scope==='Track')f={GREEN:'GREEN',CLEAR:'GREEN',RED:'RED',YELLOW:'YELLOW','DOUBLE YELLOW':'YELLOW',CHEQUERED:'CHEQUERED'}[x.flag];
   if(f)statuses.push([at,f]);
  }

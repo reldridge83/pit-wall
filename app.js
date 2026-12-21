@@ -9,7 +9,7 @@ const actualDate=x=>new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyl
 const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayStyle:'led',displayRows:'5',displayAuto:true,displaySeconds:15,raceAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,lastMode:'race',raceId:9947,followMode:'favourite',followTeam:'',followDrivers:[]};
 let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('pitwall-v1-settings')||'{}')}}catch{}
 if(settings.rows==='20')settings.rows='30';
-let ledAlert=null;
+let ledAlert=null,ledControlClock={key:"",start:0};
 let displayPage='leaderboard',displayRotated=Date.now(),alertExpires=0,alertPriority=0,lastPositionAlert=0;
 let mode='race',seasonPage='drivers',data={},run={race:{t:0,playing:false,speed:20},qual:{t:0,playing:false,speed:20}},wakeLock=null,loading=0,seasonRotated=Date.now();
 const speedList=[1,2,5,10,20,30,60];
@@ -223,6 +223,36 @@ function renderSeason(){
 const displayLabels={weather:'Track conditions',leaderboard:'Leaderboard',team:'Following',control:'Race control',countdown:'Next Grand Prix',drivers:'Drivers’ standings',teams:'Constructors’ standings',results:'Latest race'};
 function replayTime(d,r){return Math.max(0,Math.min(d.duration,r.t-Number(settings.delay||0)))}
 const isLED=()=>settings.display&&settings.displayStyle!=='classic';
+/* The archive track status is whole-track only. Sector flags remain active
+   until their matching clear; VSC abbreviations in old archives are recognised. */
+function ledReplayFlag(d,t){
+ const status=last(d.status,t),base=status?.[1]||'GREEN';let flag=base;const sectors=new Set();
+ for(const e of d.events||[]){
+  if(e[0]>t)break;
+  const msg=String(e[1]||'').toUpperCase(),cat=e[2],f=e[3],sector=msg.match(/TRACK SECTOR\s+(\d+)/);
+  if(cat==='SafetyCar'&&/DEPLOYED/.test(msg)&&e[0]>=(status?.[0]??-Infinity)){
+   if(/VIRTUAL|\bVSC\b/.test(msg))flag='VSC';else if(/SAFETY CAR/.test(msg))flag='SC';
+  }
+  if(cat==='SessionStatus'&&/SESSION (?:STARTED|RESUMED|ABORTED|SUSPENDED|FINISHED|ENDED)/.test(msg)||cat==='Flag'&&/^(?:TRACK CLEAR|GREEN FLAG|RED FLAG|CHEQUERED FLAG)$/.test(msg))sectors.clear();
+  if(cat==='Flag'&&sector){if(f==='YELLOW'||f==='DOUBLE YELLOW')sectors.add(sector[1]);else if(f==='CLEAR'||f==='GREEN')sectors.delete(sector[1])}
+ }
+ return (flag==='GREEN'&&sectors.size)?'YELLOW':flag;
+}
+function ledStatusAlert(before,after){
+ if(before===after||!fmtFlag[after]||after==='YELLOW'||before==='YELLOW'&&after==='GREEN')return null;
+ const f=fmtFlag[after];
+ return {title:f[0],detail:after==='GREEN'?'TRACK STATUS CLEAR':after==='YELLOW'?'CAUTION ON TRACK':'TRACK STATUS CHANGED',style:f[1],priority:3,expectedFlag:after};
+}
+function ledControlState(events,qual,source){
+ const plan=PitWallLED.controlPlan(events,qual);
+ const key=source+'|'+displayPage+'|'+plan.messages.map(m=>m.e[0]+':'+m.e[1]).join('|');
+ if(key!==ledControlClock.key)ledControlClock={key,start:Date.now()};
+ ledControlClock.minDwell=(plan.pages[0]?.parts||1)*7000;
+ return {controlPlan:plan,controlAge:Math.max(0,Date.now()-ledControlClock.start)};
+}
+function ledAlertActive(){return isLED()&&!!ledAlert&&Date.now()<alertExpires;}
+function displayRotationDue(){return Date.now()-displayRotated>=Math.max(Number(settings.displaySeconds)*1000,isLED()&&displayPage==='control'?(ledControlClock.minDwell||0):0);}
+
 function displayPages(){
  const timing=['leaderboard',...(hasFollowFocus()?['team']:[]),...(isLED()?['weather']:[]),'control'];
  if(mode==='auto')return autoState.frame?.state==='waiting'?['leaderboard']:autoHasSession()?timing:['countdown','drivers','teams','results'];
@@ -233,7 +263,7 @@ function ledRow(x,qual){
  return {...x,followed:isDashboardFollowed(x),value:x.unavailable?'NO DATA':qual?lapTime(x.best):x.status||(x.position===1?'LEADER':gap(x.gap)),shortValue:x.unavailable?'-':qual&&finite(x.best)?lapTime(x.best).slice(0,-2):x.status||(x.position===1?'LEAD':finite(x.gap)?'+'+Math.abs(x.gap).toFixed(1):gap(x.gap)),tyre:x.st?.[2]?.slice(0,1)||null};
 }
 function ledTiming({rows=[],qual=false,flag,final=false,fastest,weather,events=[],title,readout,source,stale=false,waiting=false}){
- return {page:displayPage,rows:rows.map(x=>ledRow(x,qual)),follow:followingEntries(rows).map(x=>ledRow(x,qual)),followTitle:hasFollowFocus()?followingTitle():'FASTEST LAP',qual,flag:stale?null:final?'CHEQUERED':flag,fastest:fastest?{code:fastest.code,value:lapTime(fastest.best)}:null,weather,events,title,readout,source,stale,waiting,alert:ledAlert,alerts:settings.raceAlerts,limit:Number(settings.displayRows)};
+ return {page:displayPage,rows:rows.map(x=>ledRow(x,qual)),follow:followingEntries(rows).map(x=>ledRow(x,qual)),followTitle:hasFollowFocus()?followingTitle():'FASTEST LAP',qual,flag:stale?null:final?'CHEQUERED':flag,fastest:fastest?{code:fastest.code,value:lapTime(fastest.best)}:null,weather,events,title,readout,source,stale,waiting,alert:ledAlertActive()?ledAlert:null,alerts:settings.raceAlerts,limit:Number(settings.displayRows),...ledControlState(events,qual,source)};
 }
 function ledSeason(d,c,source='SAVED'){
  const teams=displayPage==='teams',final=displayPage==='results',rows=(teams?d.teams:final?d.lastResults:d.drivers)||[];
@@ -258,7 +288,7 @@ function updateDisplayToggle(){
  $('display').title=settings.display?'Return to detailed dashboard':'Switch to dedicated display mode';
 }
 function toggleDisplay(){
- settings.display=!settings.display;persistSettings();updateDisplayToggle();
+ settings.display=!settings.display;clearAlert(true);persistSettings();updateDisplayToggle();
  displayRotated=Date.now();ensureDisplayPage();
  if(!data[mode]){if(mode==='race')changeMode('race');return;}
  if(mode==='auto'){autoLayout();renderAuto();return}
@@ -268,7 +298,7 @@ function toggleDisplay(){
 }
 function advanceDisplay(dir=1){
  const pages=ensureDisplayPage();displayPage=pages[(pages.indexOf(displayPage)+dir+pages.length)%pages.length];
- displayRotated=Date.now();renderDisplay();
+ displayRotated=Date.now();if(isLED()){clearAlert();ledControlClock={key:'',start:0}}renderDisplay();
 }
 function displayLayout(){
  const season=mode==='season',qual=mode==='qual';
@@ -352,7 +382,7 @@ function renderDisplay(){
  $('displayFlag').className='flag display-flag '+flag[1];$('displayFlag').textContent=flag[0];
  $('displayProgress').style.width=(qual?t/d.duration:snapshot.lap/d.totalLaps)*100+'%';
  const restoreFollowFocus=document.activeElement?.id==='followPicker';
- if(isLED())paintLED('displayStage',ledTiming({rows:snapshot.rows,qual,flag:f,final:snapshot.final,fastest:snapshot.fastest,weather:last(d.weather,t),events:(d.events||[]).filter(x=>x[0]<=t),title:meta.circuit,readout:qual?'Q'+snapshot.phase+' / 3':'LAP '+snapshot.lap+'/'+d.totalLaps,source:'REPLAY'}));
+ if(isLED())paintLED('displayStage',ledTiming({rows:snapshot.rows,qual,flag:ledReplayFlag(d,t),final:snapshot.final,fastest:snapshot.fastest,weather:last(d.weather,t),events:(d.events||[]).filter(x=>x[0]<=t),title:meta.circuit,readout:qual?'Q'+snapshot.phase+' / 3':'LAP '+snapshot.lap+'/'+d.totalLaps,source:'REPLAY'}));
  else $('displayStage').innerHTML=displayPage==='team'?displayFocus(snapshot.rows,qual,d,t):displayPage==='control'?displayControl(d,t):displayReplayBoard(snapshot.rows,qual,snapshot.final,snapshot.fastest,d,t);
  bindFollowPicker(restoreFollowFocus);
  $('play').textContent=r.playing?'Ⅱ Pause':r.t>=d.duration+settings.delay?'↺ Replay':'▶ Play';$('seek').max=d.duration+settings.delay;$('seek').value=Math.floor(r.t);$('elapsed').textContent=time(t);$('total').textContent=time(d.duration);
@@ -375,15 +405,16 @@ function detectReplayAlert(d,before,after,kind,favourite){
  if(!x)return null;
  return {title:x.code+' · P'+x.a+' → P'+x.b,detail:x.b===1?'New race leader':'Recorded position change'+(x.team===favourite?' · '+x.team:''),style:'position',priority:1};
 }
-function clearAlert(resetCooldown=false){ledAlert=null;alertExpires=0;alertPriority=0;if(resetCooldown)lastPositionAlert=0;const alert=$('raceAlert');alert.hidden=true;alert.innerHTML=''}
+function clearAlert(resetCooldown=false){ledAlert=null;alertExpires=0;alertPriority=0;if(resetCooldown){lastPositionAlert=0;ledControlClock={key:'',start:0}}const alert=$('raceAlert');alert.hidden=true;alert.innerHTML=''}
 function emitTimingAlert(candidate,source='HISTORICAL REPLAY'){
  const now=Date.now();
- if(!settings.raceAlerts||!candidate||alertExpires>now&&candidate.priority<alertPriority||candidate.priority===1&&now-lastPositionAlert<5000)return;
+ if(!settings.raceAlerts||!candidate||isLED()&&candidate.priority===1||alertExpires>now&&candidate.priority<alertPriority||candidate.priority===1&&now-lastPositionAlert<5000)return;
+ // LED alerts are brief, non-repeating status transitions. Position changes stay on the board.
  if(candidate.priority===1)lastPositionAlert=now;
- const alert=$('raceAlert');alert.className='race-alert alert-'+candidate.style;alert.innerHTML='<span class="alert-kicker">'+esc(source)+'</span><strong>'+esc(candidate.title)+'</strong><span class="alert-detail">'+esc(candidate.detail)+'</span>';alert.hidden=false;ledAlert=candidate;alertExpires=now+(isLED()?(candidate.style==='sc'?10000:candidate.style==='green'?3000:candidate.priority>=2?5200:4000):(candidate.priority>=2?5200:4000));alertPriority=candidate.priority;
+ const alert=$('raceAlert');alert.className='race-alert alert-'+candidate.style;alert.innerHTML='<span class="alert-kicker">'+esc(source)+'</span><strong>'+esc(candidate.title)+'</strong><span class="alert-detail">'+esc(candidate.detail)+'</span>';alert.hidden=false;ledAlert=candidate;alertExpires=now+(isLED()?(candidate.style==='green'?2000:3000):(candidate.priority>=2?5200:4000));alertPriority=candidate.priority;
 }
 function processReplayAlerts(d,before,after,kind){
- if(after<=before)return;emitTimingAlert(detectReplayAlert(d,before,after,kind,settings.team));
+ if(after<=before)return;emitTimingAlert(isLED()?ledStatusAlert(ledReplayFlag(d,before),ledReplayFlag(d,after)):detectReplayAlert(d,before,after,kind,settings.team));
 }
 
 /* Auto / Live is an independent, private timing client. The archive player is unchanged. */
@@ -439,7 +470,7 @@ function setAutoFrame(frame,alert=true){
  const previous=autoState.frame,was=autoHasSession(),priorId=previous?.session?.id;autoState.frame=frame;
  const has=autoHasSession();
  if(has!==was||priorId!==frame?.session?.id){displayPage=has?'leaderboard':'countdown';displayRotated=Date.now();clearAlert(true)}
- if(alert&&frame&&!autoStale())emitTimingAlert(liveAlertBetween(previous,frame),'OPENF1 · LIVE TIMING');
+ if(alert&&frame&&!autoStale())emitTimingAlert(isLED()?(previous?.session?.id===frame.session?.id?ledStatusAlert(previous?.displayFlag||previous?.flag,frame.displayFlag||frame.flag):null):liveAlertBetween(previous,frame),'OPENF1 · LIVE TIMING');
 }
 function selectAutoFrame(){
  if(mode!=='auto'||autoState.demo)return;
@@ -474,8 +505,8 @@ function tickDemo(){
  const t=Math.min(demo.d.duration,(elapsedReal-4)*60),d=demo.d;
  if(t>=d.duration&&elapsedReal>=4+d.duration/60+4){demo.ended=true;setAutoFrame({state:'idle',demo:true,next:null},false);return}
  const snap=raceRows(d,t);const flag=last(d.status,t)?.[1]||'GREEN';
- const m=replayMeta(d);const frame={state:snap.final?'finishing':'active',demo:true,session:{id:m.id,name:'Race',type:'Race',country:m.country,circuit:m.circuit,start:d.start,year:m.year,title:m.title},kind:'race',flag:snap.final?'CHEQUERED':flag,lap:snap.lap,totalLaps:d.totalLaps,rows:snap.rows,fastest:snap.fastest,elapsed:t,weather:last(d.weather,t),events:d.events.filter(x=>x[0]<=t).slice(-12),checkedAt:new Date().toISOString(),next:null};
- setAutoFrame(frame,false);emitTimingAlert(detectReplayAlert(d,demo.before,t,'race',settings.team),'DEMO · HISTORICAL '+m.year);demo.before=t;
+ const m=replayMeta(d);const frame={state:snap.final?'finishing':'active',demo:true,session:{id:m.id,name:'Race',type:'Race',country:m.country,circuit:m.circuit,start:d.start,year:m.year,title:m.title},kind:'race',flag:snap.final?'CHEQUERED':flag,displayFlag:snap.final?'CHEQUERED':ledReplayFlag(d,t),lap:snap.lap,totalLaps:d.totalLaps,rows:snap.rows,fastest:snap.fastest,elapsed:t,weather:last(d.weather,t),events:d.events.filter(x=>x[0]<=t).slice(-12),controlEvents:d.events.filter(x=>x[0]<=t),checkedAt:new Date().toISOString(),next:null};
+ setAutoFrame(frame,false);emitTimingAlert(isLED()?ledStatusAlert(ledReplayFlag(d,demo.before),ledReplayFlag(d,t)):detectReplayAlert(d,demo.before,t,'race',settings.team),'DEMO · HISTORICAL '+m.year);demo.before=t;
 }
 function tickAuto(){
  if(mode!=='auto')return;
@@ -483,7 +514,7 @@ function tickAuto(){
   if(autoState.config?.configured&&autoState.config?.unlocked&&Date.now()>=autoState.nextPoll&&!autoState.busy)pollAuto();
   selectAutoFrame();
  }
- if(settings.display&&settings.displayAuto&&!$('settingsDialog').open&&!$('followDialog').open&&!$('liveSetupDialog').open&&!$('followDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);
+ if(settings.display&&settings.displayAuto&&!ledAlertActive()&&!$('settingsDialog').open&&!$('followDialog').open&&!$('liveSetupDialog').open&&!$('followDialog').open&&displayRotationDue())advanceDisplay(1);
  else renderAuto();
 }
 function liveSetupMessage(text){$('liveSetupFeedback').textContent=text||''}
@@ -544,11 +575,11 @@ function renderAuto(){
   $('autoReadoutLabel').textContent=qual?(f.phase?'PHASE':'SESSION'):'LAP';$('autoReadout').innerHTML=qual?(f.phase?'Q'+esc(f.phase):'TIMING'):(f.lap?esc(f.lap)+(f.totalLaps?' <small>/ '+esc(f.totalLaps)+'</small>':''):'—');
   $('autoProgress').style.width=f.totalLaps&&f.lap?Math.min(100,100*f.lap/f.totalLaps)+'%':'0%';
   if(f.state==='waiting'){if(isLED()){paintLED('autoStage',Date.parse(f.session.start)>Date.now()?{page:'countdown',source:autoState.demo?'DEMO':'WAIT',next:f.session}:{page:'leaderboard',source:autoState.demo?'DEMO':'WAIT',title:f.session.circuit,waiting:true});return}$('autoStage').innerHTML=Date.parse(f.session.start)>Date.now()?autoNextCountdown(f.session).html:'<div class="display-empty"><strong>Awaiting session start</strong><p>Automatic timing will appear when the feed confirms activity.</p></div>';return}
-  if(!f.rows?.length){if(isLED()){paintLED('autoStage',{page:'leaderboard',source:info.stale?'STALE':autoState.demo?'DEMO':'LIVE',stale:info.stale,title:f.session.circuit,waiting:true});return}$('autoStage').innerHTML='<div class="display-empty">Awaiting driver timing records.</div>';return}
+  if(!f.rows?.length){if(isLED()){paintLED('autoStage',{page:'leaderboard',source:info.stale?'STALE':autoState.demo?'DEMO':'LIVE',stale:info.stale,title:f.session.circuit,flag:f.displayFlag||f.flag,waiting:true});return}$('autoStage').innerHTML='<div class="display-empty">Awaiting driver timing records.</div>';return}
   const pseudo={weather:f.weather?[f.weather]:[],events:f.events||[]},timeNow=f.elapsed||0;
   const oldGrid=$('liveGrid'),scroll=oldGrid&&oldGrid.dataset?.session===String(f.session.id)?oldGrid.scrollTop||0:0;
   const restoreFollowFocus=document.activeElement?.id==='followPicker';
-  if(isLED())paintLED('autoStage',ledTiming({rows:f.rows,qual,flag:f.flag,final:f.state==='finishing',fastest:f.fastest,weather:f.weather,events:f.events,title:f.session.circuit||f.session.country,readout:qual?(f.phase?'Q'+f.phase:'SESSION'):(f.lap?'LAP '+f.lap+(f.totalLaps?'/'+f.totalLaps:''):'LAP -'),source:info.stale?'STALE':autoState.demo?'DEMO':Number(settings.delay)>0?'DELAY':'LIVE',stale:info.stale}));
+  if(isLED())paintLED('autoStage',ledTiming({rows:f.rows,qual,flag:f.displayFlag||f.flag,final:f.state==='finishing',fastest:f.fastest,weather:f.weather,events:f.controlEvents||f.events,title:f.session.circuit||f.session.country,readout:qual?(f.phase?'Q'+f.phase:'SESSION'):(f.lap?'LAP '+f.lap+(f.totalLaps?'/'+f.totalLaps:''):'LAP -'),source:info.stale?'STALE':autoState.demo?'DEMO':Number(settings.delay)>0?'DELAY':'LIVE',stale:info.stale}));
   else $('autoStage').innerHTML=display?(displayPage==='team'?displayFocus(f.rows,qual,pseudo,timeNow):displayPage==='control'?displayControl(pseudo,timeNow,f.demo?'RECORDED MESSAGES':'OPENF1 MESSAGES'):displayReplayBoard(f.rows,qual,f.state==='finishing',f.fastest,pseudo,timeNow)):autoDashboardTiming(f);
   if(!display&&$('liveGrid')){$('liveGrid').dataset.session=String(f.session.id);$('liveGrid').scrollTop=scroll}bindFollowPicker(restoreFollowFocus);
  }else{
@@ -585,12 +616,12 @@ function populateSettings(){
 }
 $('settings').onclick=()=>{populateSettings();$('settingsDialog').showModal()};
 $('followMode').onchange=updateFollowFields;$('followApply').onclick=applyFollowSelection;$('followCancel').onclick=()=>{$('followDialog').close();$('followPicker')?.focus?.({preventScroll:true})};$('followDialog').onclose=()=>{displayRotated=Date.now()};
-for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayStyle','displayRows','displayAuto','displaySeconds','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'].includes(id)?$(id).checked:['brightness','delay','displaySeconds','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','displaySeconds','team'].includes(id))displayRotated=Date.now();if(id==='displayStyle'){displayRotated=Date.now();refreshDisplayAppearance()}populateSettings();save()})}
+for(let id of ['rows','team','brightness','delay','keepAwake','autoScroll','displayStyle','displayRows','displayAuto','displaySeconds','raceAlerts','nightDimming','nightStart','nightEnd','nightBrightness']){$(id).addEventListener('input',()=>{settings[id]=['keepAwake','autoScroll','displayAuto','raceAlerts','nightDimming'].includes(id)?$(id).checked:['brightness','delay','displaySeconds','nightBrightness'].includes(id)?Number($(id).value):$(id).value;if(['displayAuto','displaySeconds','team'].includes(id))displayRotated=Date.now();if(id==='displayStyle'){clearAlert(true);displayRotated=Date.now();refreshDisplayAppearance()}populateSettings();save()})}
 $('resetSettings').onclick=()=>{settings={...defaults,display:settings.display,lastMode:mode,raceId:settings.raceId};displayRotated=Date.now();refreshDisplayAppearance();populateSettings();save()};
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert('On iPad Safari, use Share → Add to Home Screen for full-screen display.')}catch{alert('Full screen is unavailable in this browser. Add Pit Wall to your Home Screen instead.')}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&run[mode]&&!$('settingsDialog').open&&!['BUTTON','INPUT','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('play')?.click()}});
-setInterval(()=>{const now=performance.now(),dt=Math.max(0,(now-lastTick)/1000);lastTick=now;if(run[mode]?.playing&&data[mode]){const r=run[mode];const before=replayTime(data[mode],r);r.t=Math.min(data[mode].duration+settings.delay,r.t+Math.min(dt,2)*r.speed);const after=replayTime(data[mode],r);if(r.t>=data[mode].duration+settings.delay)r.playing=false;processReplayAlerts(data[mode],before,after,mode);renderReplay()}if(alertExpires&&Date.now()>=alertExpires){clearAlert();if(isLED())renderDisplay()}},300);
-setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!$('settingsDialog').open&&!$('followDialog').open&&Date.now()-displayRotated>=Number(settings.displaySeconds)*1000)advanceDisplay(1);else if(mode==='season'&&displayPage==='countdown')renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
+setInterval(()=>{const now=performance.now(),dt=Math.max(0,(now-lastTick)/1000);lastTick=now;if(run[mode]?.playing&&data[mode]){const r=run[mode];const before=replayTime(data[mode],r);r.t=Math.min(data[mode].duration+settings.delay,r.t+Math.min(dt,2)*r.speed);const after=replayTime(data[mode],r);if(r.t>=data[mode].duration+settings.delay)r.playing=false;processReplayAlerts(data[mode],before,after,mode);renderReplay()}if(alertExpires&&Date.now()>=alertExpires){clearAlert();if(isLED()){displayRotated=Date.now();ledControlClock={key:'',start:0};renderDisplay()}}},300);
+setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!ledAlertActive()&&!$('settingsDialog').open&&!$('followDialog').open&&displayRotationDue())advanceDisplay(1);else if(mode==='season'&&displayPage==='countdown'||isLED()&&!run[mode]?.playing)renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
 $('display').onclick=()=>toggleDisplay();$('unlockLive').onclick=()=>doLiveSetup('unlock');$('testLive').onclick=()=>doLiveSetup('test');$('lockLive').onclick=()=>doLiveSetup('lock');$('checkLive').onclick=()=>{liveSetupMessage('Checking configuration…');checkConfiguration(true).then(()=>liveSetupMessage('Configuration check complete.'))};
 populateSettings();applyBrightness();syncWake();updateDisplayToggle();changeMode(['race','qual','season','auto'].includes(settings.lastMode)?settings.lastMode:'race');
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});

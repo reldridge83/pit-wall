@@ -84,11 +84,12 @@ const latestByDriver=(a,key='date')=>new Map(chronological(a,key).map(x=>[Number
 const elapsed=(iso,start)=>Math.max(0,Math.round((clock(iso)-start)/1000));
 export function sessionStatus(session,control,now=Date.now()){
  const start=clock(session.start),scheduledEnd=clock(session.end),type=String(session.name+' '+session.type).toLowerCase(),qual=type.includes('qualifying')||type.includes('shootout');
- const all=chronological(control).filter(x=>clock(x.date)<=now);let flag='UNKNOWN',started=false,aborted=false,finishedAt=null,phase=null,phaseStart=null,phaseFinished=false;
+ const all=chronological(control).filter(x=>clock(x.date)<=now);let flag='UNKNOWN',started=false,aborted=false,finishedAt=null,phase=null,phaseStart=null,phaseFinished=false;const yellowSectors=new Set();
  for(const e of all){
   const msg=String(e.message||'').toUpperCase(),cat=String(e.category||''),scope=String(e.scope||''),f=String(e.flag||'').toUpperCase(),p=Number(e.qualifying_phase);
   if(qual&&[1,2,3].includes(p)&&p!==phase){phase=p;phaseStart=null;phaseFinished=false}
   if(cat==='SessionStatus'){
+   if(/SESSION (?:STARTED|RESUMED|ABORTED|SUSPENDED|FINISHED|ENDED)/.test(msg))yellowSectors.clear();
    if(msg.includes('SESSION STARTED')||msg.includes('SESSION RESUMED')){started=true;aborted=false;finishedAt=null;phaseFinished=false;if(qual&&phase&&!phaseStart)phaseStart=clock(e.date);if(flag==='RED'||flag==='CHEQUERED')flag='GREEN'}
    if(msg.includes('SESSION ABORTED')||msg.includes('SESSION SUSPENDED')){aborted=true;flag='RED'}
    if(msg.includes('SESSION FINISHED')||msg.includes('SESSION ENDED')){
@@ -97,15 +98,20 @@ export function sessionStatus(session,control,now=Date.now()){
     else{phaseFinished=true;flag='CHEQUERED'}
    }
   }
-  if(cat==='SafetyCar'&&msg.includes('DEPLOYED'))flag=msg.includes('VIRTUAL')?'VSC':'SC';
+  if(cat==='SafetyCar'&&msg.includes('DEPLOYED'))flag=msg.includes('VIRTUAL')||/\bVSC\b/.test(msg)?'VSC':'SC';
+  if(cat==='Flag'&&scope==='Sector'){
+   const sector=e.sector??msg.match(/TRACK SECTOR\s+(\d+)/)?.[1];
+   if(sector!=null){if(f==='YELLOW'||f==='DOUBLE YELLOW')yellowSectors.add(String(sector));else if(f==='CLEAR'||f==='GREEN')yellowSectors.delete(String(sector))}
+  }
   if(cat==='Flag'&&scope==='Track'){
+   if(['RED','CHEQUERED','GREEN','CLEAR'].includes(f))yellowSectors.clear();
    if(f==='RED'){flag='RED';aborted=true}
    else if(f==='YELLOW'||f==='DOUBLE YELLOW'){if(!['SC','VSC','RED'].includes(flag))flag='YELLOW'}
    else if(f==='CHEQUERED'){flag='CHEQUERED'}
    else if(f==='GREEN'||f==='CLEAR'){if(!aborted)flag='GREEN'}
   }
  }
- return {flag,started,aborted,finishedAt,phase,phaseStart,phaseFinished,qual};
+ return {flag,displayFlag:flag==='GREEN'&&yellowSectors.size?'YELLOW':flag,started,aborted,finishedAt,phase,phaseStart,phaseFinished,qual};
 }
 function bestLap(laps,phaseStart){
  return laps.filter(x=>num(x.lap_duration)&&x.lap_duration>0&&!x.is_pit_out_lap&&(!phaseStart||clock(x.date_start)>=phaseStart)).reduce((best,x)=>best===null||x.lap_duration<best?x.lap_duration:best,null);
@@ -137,9 +143,16 @@ export function buildFrame(session,sets,now=Date.now()){
  else if(evidence&&now>=start-2*MIN)state='active';
  // Timed phases can end independently; phase 1/2 is not the end of qualifying.
  const trackFlag=state==='active'?status.flag:state==='finishing'||state==='ended'?'CHEQUERED':'UNKNOWN';
- return {state,session,kind,phase:status.phase,phaseFinished:status.phaseFinished,flag:trackFlag,lap:Math.max(0,...raw.map(x=>x.lap||0))||null,rows:raw,fastest:ranked[0]||null,
+ return {state,session,kind,phase:status.phase,phaseFinished:status.phaseFinished,flag:trackFlag,displayFlag:state==='active'?status.displayFlag:trackFlag,lap:Math.max(0,...raw.map(x=>x.lap||0))||null,rows:raw,fastest:ranked[0]||null,
   elapsed:Math.max(0,Math.floor((now-start)/1000)),weather:weatherLast?[elapsed(weatherLast.date,start),weatherLast.air_temperature,weatherLast.track_temperature,weatherLast.rainfall,weatherLast.humidity]:null,
-  events:control.slice(-12).map(x=>[elapsed(x.date,start),String(x.message||''),x.category||'',x.flag||null,x.lap_number??null]),lastDataAt:maxDate>0?new Date(maxDate).toISOString():null,checkedAt:new Date(now).toISOString()};
+  events:control.slice(-12).map(x=>[elapsed(x.date,start),String(x.message||''),x.category||'',x.flag||null,x.lap_number??null]),
+  controlEvents:control.filter(x=>{
+   const msg=String(x.message||'').toUpperCase(),cat=x.category;
+   if(cat==='Flag')return ['RED','CHEQUERED','BLACK','BLACK AND WHITE'].includes(x.flag)||/BLACK FLAG|WARNING/.test(msg);
+   if(cat==='Drs'||/OVERTAKE (?:ENABLED|DISABLED)|TRACK SECTOR|GRIP CONDITIONS|PASS HOLDERS|PIT EXIT OPEN|ORDER FOR RESTART|AWNINGS MAY|PUSH CARS/.test(msg))return false;
+   if(kind==='race'&&/TIME .*\b(?:DELETED|REINSTATED)\b/.test(msg))return false;
+   return true;
+  }).slice(-40).map(x=>[elapsed(x.date,start),String(x.message||''),x.category||'',x.flag||null,x.lap_number??null]),lastDataAt:maxDate>0?new Date(maxDate).toISOString():null,checkedAt:new Date(now).toISOString()};
 }
 async function calendar(c,now){
  const year=new Date(now).getUTCFullYear();

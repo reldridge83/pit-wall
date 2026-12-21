@@ -21,6 +21,17 @@ assert.equal(buildFrame(race,{race_control:fixture.race.control},t('2025-07-06T1
 assert.equal(buildFrame(race,{race_control:fixture.race.control},t('2025-07-06T15:41:30Z')).state,'finishing');
 assert.equal(buildFrame(race,{race_control:fixture.race.control},t('2025-07-06T15:45:00Z')).state,'ended');
 assert.equal(buildFrame(qual,{race_control:fixture.qual.control},t('2025-07-05T14:28:00Z')).state,'active');
+// LED-specific persistent sector flags and abbreviation matching.
+const ev=(seconds,message,category,flag=null,scope=null,sector=null)=>({date:new Date(t(race.start)+seconds*1000).toISOString(),message,category,flag,scope,sector});
+const items=[ev(1,'SESSION STARTED','SessionStatus'),ev(2,'GREEN LIGHT - PIT EXIT OPEN','Flag','GREEN','Track'),ev(3,'YELLOW IN TRACK SECTOR 5','Flag','YELLOW','Sector',5),ev(4,'DOUBLE YELLOW IN TRACK SECTOR 6','Flag','DOUBLE YELLOW','Sector',6),ev(5,'CLEAR IN TRACK SECTOR 5','Flag','CLEAR','Sector',5),ev(6,'CLEAR IN TRACK SECTOR 6','Flag','CLEAR','Sector',6),ev(7,'VSC DEPLOYED','SafetyCar'),ev(8,'VSC ENDING','SafetyCar'),ev(9,'TRACK CLEAR','Flag','CLEAR','Track')];
+const at=n=>sessionStatus(race,items,t(race.start)+n*1000);
+assert.equal(at(3).displayFlag,'YELLOW');assert.equal(at(5).displayFlag,'YELLOW');assert.equal(at(6).displayFlag,'GREEN');assert.equal(at(7).displayFlag,'VSC');assert.equal(at(8).displayFlag,'VSC');assert.equal(at(9).displayFlag,'GREEN');
+const meaningful=ev(10,'FIA STEWARDS: 10 SECOND TIME PENALTY FOR CAR 81 (PIA) - SAFETY CAR INFRINGEMENT','Other');
+const noise=Array.from({length:60},(_,i)=>ev(11+i,'WAVED BLUE FLAG FOR CAR 23 (ALB)','Flag','BLUE','Driver'));
+const frameWithNoise=buildFrame(race,{race_control:[...items,meaningful,...noise]},t(race.start)+100000);
+assert.ok(!frameWithNoise.events.some(x=>x[1].includes('10 SECOND TIME PENALTY')));
+assert.ok(frameWithNoise.controlEvents.some(x=>x[1]===meaningful.message));
+assert.equal(frameWithNoise.displayFlag,'GREEN');
 // Request-level tests with mocked transport. No paid account or real credentials required.
 const base='https://pitwall.test/api/live?op=';
 const req=(op,opts={})=>new Request(base+op,opts);

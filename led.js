@@ -27,20 +27,103 @@ function make(){
  function big(x,y,s,c,max,z=3,align='center'){while(z>1&&width(s,z)>max)z--;text(x,y,s,c,z,max,align)}
  return {pixels,entries,dot,rect,text,big};
 }
-const flagLabel={GREEN:'GREEN',RED:'RED FLAG',YELLOW:'YELLOW',SC:'SC',VSC:'VSC',CHEQUERED:'FINISH'};
-const flagColour=f=>f==='RED'?C.red:['SC','VSC','YELLOW'].includes(f)?C.yellow:f==='GREEN'?C.green:C.white;
+/* A filled flag box, not just coloured lettering. Also distinguish lost data. */
+const flagLabel={GREEN:'GREEN',RED:'RED',YELLOW:'YELLOW',SC:'SC',VSC:'VSC',CHEQUERED:'FINISH',UNKNOWN:'WAIT'};
+const flagColour=f=>f==='RED'?C.red:['SC','VSC','YELLOW'].includes(f)?C.yellow:f==='GREEN'?C.green:f==='CHEQUERED'?C.white:C.muted;
+// 5×7 lettering uses the whole badge height, visibly larger than header text.
+const flagGlyphs={A:[14,17,17,31,17,17,17],C:[14,17,16,16,16,17,14],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],G:[14,17,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[31,4,4,4,4,4,31],L:[16,16,16,16,16,16,31],N:[17,25,25,21,19,19,17],O:[14,17,17,17,17,17,14],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],V:[17,17,17,17,17,10,4],W:[17,17,17,21,21,27,17],Y:[17,17,10,4,4,4,4]};
+function statusBox(b,m){
+ if(!m.flag&&!m.stale&&!m.waiting)return;
+ const tag=m.stale?'STALE':flagLabel[m.flag]||'WAIT',c=m.stale?C.muted:flagColour(m.flag);
+ b.rect(91,0,37,9,c);
+ const x=91+Math.floor((37-(tag.length*6-1))/2);
+ for(let k=0;k<tag.length;k++){const g=flagGlyphs[tag[k]];if(!g)continue;for(let j=0;j<7;j++)for(let i=0;i<5;i++)if(g[j]&(16>>i))b.dot(x+k*6+i,j+1,[0,0,0])}
+ b.entries.push(tag);
+}
 const pos=x=>x.position&&x.position<99?'P'+x.position:'-';
 const val=x=>x.value??'-';
 const temp=x=>typeof x==='number'&&Number.isFinite(x)?Math.round(x)+'°C':'--';
 const conditions=w=>w?.[3]==null?'RAIN UNKNOWN':w[3]?'RAIN':'NO RAIN';
-const label=(s)=>clean(s);
 function header(b,m,title){
- const tag=m.stale?'STALE':m.source||'REPLAY';
- // Left source, middle circuit/page, right live flag. All at true native resolution.
+ const tag=m.stale?'STALE':m.source||'REPLAY',hasFlag=m.flag||m.stale||m.waiting;
  b.text(1,1,tag,m.stale?C.yellow:C.muted,1,31);
- b.text(34,1,title||m.title||'PIT WALL',C.white,1,m.flag||m.stale?61:93);
- b.text(97,1,m.stale?'STALE':flagLabel[m.flag]||'',flagColour(m.flag),1,30,'right');
- b.rect(0,7,W,1,C.line);
+ b.text(34,1,title||m.title||'PIT WALL',C.white,1,hasFlag?56:93);
+ b.rect(0,7,W,1,C.line);statusBox(b,m);
+}
+/* Race-control filtering and pagination. All details come from the source
+   message; only recognised boilerplate is shortened in the compact headline. */
+function controlMessage(e,qual=false){
+ if(!Array.isArray(e)||!e[1])return null;
+ const raw=String(e[1]).trim().replace(/^FIA STEWARDS:\s*/i,''),t=raw.toUpperCase(),cat=String(e[2]||'');
+ const carRefs=[...t.matchAll(/\b\d{1,3}\s*\(([A-Z]{3})\)/g)].map(x=>x[1]);
+ let cars=[...new Set(carRefs)].join(' ');
+ if(!cars){const n=t.match(/\bCAR\s+(\d{1,3})\b/);if(n)cars='#'+n[1]}
+ const secs=t.match(/\b(\d+)\s*SECOND(?:S)?\s+(?:TIME\s+)?PENALTY/);
+ const parts=raw.split(' - ');
+ let reason=parts.length>1?parts.slice(/PENALTY SERVED/.test(t)?2:1).join(' - '):'';
+ if(!reason&&secs){const suffix=raw.match(/FOR CAR\s+\d{1,3}\s*(?:\([A-Z]{3}\))?\s+(.+)$/i);if(suffix)reason=suffix[1].replace(/^\(\d{2}:\d{2}:\d{2}\)$/, '')}
+ let kind='',head='',detail=reason,important=true;
+ if(/PENALTY SERVED/.test(t)){kind='PENALTY SERVED';head=(cars?cars+' ':'')+(secs?secs[1]+'S SERVED':'PEN SERVED');detail=reason||'PENALTY SERVED'}
+ else if(/PENALTY|DRIVE.THROUGH|STOP.AND.GO|DISQUALIF|BLACK FLAG/.test(t)&&!/UNDER INVESTIGATION|NOTED|NO FURTHER/.test(t)){
+  kind='PENALTY';head=(cars?cars+' ':'')+(secs?secs[1]+'S PEN':/DRIVE.THROUGH/.test(t)?'DRIVE THROUGH':/STOP.AND.GO/.test(t)?'STOP GO':/BLACK FLAG/.test(t)?'BLACK FLAG':/DISQUALIF/.test(t)?'DSQ':'PENALTY');detail=reason||kind;
+ }
+ else if(/NO FURTHER (?:ACTION|INVESTIGATION)/.test(t)){kind='NO ACTION';head=cars;detail=reason||'NO FURTHER ACTION'}
+ else if(/WILL BE INVESTIGATED AFTER/.test(t)){kind='POST SESSION';head=cars;detail=reason||'INVESTIGATION AFTER SESSION'}
+ else if(/UNDER INVESTIGATION|INVESTIGATION/.test(t)){kind='INVESTIGATION';head=cars;detail=reason||kind}
+ else if(/\bINCIDENT\b.*\bNOTED\b/.test(t)){kind='INCIDENT NOTED';head=cars;detail=reason||kind}
+ else if(/TIME .*\b(?:DELETED|REINSTATED)\b/.test(t)){
+  if(!qual)return null;
+  kind=/REINSTATED/.test(t)?'LAP RESTORED':'LAP DELETED';head=cars;detail=reason||kind;
+ }
+ else if(/BLACK AND WHITE|WARNING|REPRIMAND/.test(t)){kind='WARNING';head=cars;detail=reason||kind}
+ else if(/WILL (?:RESUME|START) AT|ROLLING START|RESTART/.test(t)){kind='RESTART';head=raw;detail='';}
+ else if(/MARSHALS ON TRACK|RECOVERY VEHICLE|DEBRIS ON TRACK|TRACK BLOCKED/.test(t)){kind='TRACK HAZARD';head=raw;detail=''}
+ else if(cat==='SafetyCar'||/^(?:VIRTUAL SAFETY CAR|SAFETY CAR|VSC) (?:DEPLOYED|ENDING|IN THIS LAP)/.test(t)){
+  kind='TRACK STATUS';head=raw.replace(/VIRTUAL SAFETY CAR/i,'VSC').replace(/SAFETY CAR/i,'SC');important=false;
+ }
+ else if(cat==='SessionStatus'||/^(?:RED FLAG|CHEQUERED FLAG|TRACK CLEAR)$/.test(t)){kind='TRACK STATUS';head=raw;important=false}
+ else if(cat==='Flag'||cat==='Drs'||/DRS |OVERTAKE (?:ENABLED|DISABLED)|\bBLUE FLAG\b|TRACK SECTOR|GRIP CONDITIONS|PASS HOLDERS|PIT EXIT OPEN/.test(t))return null;
+ else if(/ORDER FOR RESTART|AWNINGS MAY|PUSH CARS/.test(t))return null;
+ else {kind='NOTICE';head=raw;important=false}
+ // Display driver and decision first, then the reason in reading-sized chunks.
+ let compact;
+ const shortReason=reason.replace(/\s*\(\d{2}:\d{2}:\d{2}\)\s*$/,'').replace(/CAUSING A COLLISION/ig,'COLLISION').replace(/SAFETY CAR INFRINGEMENT/ig,'SC INFRINGE').replace(/YELLOW FLAG INFRINGEMENT/ig,'YELLOW FLAG').replace(/FAILING TO FOLLOW RACE DIRECTORS INSTRUCTIONS/ig,'DIRECTOR RULES');
+ if(cars&&(kind==='PENALTY'||kind==='PENALTY SERVED')&&head.length<=14){
+  const lines=wrap(shortReason||detail||kind,14);
+  // Always repeat the driver and penalty while cycling the reasons.
+  compact=lines.map(line=>[head,line]);
+ }else if(cars&&cars.length<=14&&['NO ACTION','POST SESSION','INVESTIGATION','INCIDENT NOTED','LAP DELETED','LAP RESTORED','WARNING'].includes(kind)){
+  compact=[[cars,kind==='POST SESSION'?'INVEST LATER':kind]];
+ }else compact=pageGroups(wrap(head||raw,14),2);
+ return {e,kind,raw,important,compact,headline:(kind==='PENALTY'||kind==='PENALTY SERVED')&&cars&&head.length<=15?head:kind};
+}
+function controlEvents(events,qual=false){
+ const selected=(events||[]).map(e=>controlMessage(e,qual)).filter(Boolean);
+ const meaningful=selected.filter(x=>x.important);
+ // Keep the real decisions visible; routine status changes have their own box.
+ return (meaningful.length?meaningful:selected).slice(-4).reverse();
+}
+function pageGroups(lines,count){const out=[];for(let i=0;i<lines.length;i+=count)out.push(lines.slice(i,i+count));return out.length?out:[[]]}
+function controlPlan(events,qual=false){
+ const messages=controlEvents(events,qual);
+ const compact=messages[0]?messages[0].compact:[[]];
+ const pages=[];
+ messages.forEach((msg,index)=>{
+  const blocks=pageGroups(wrap(msg.raw,31),5);
+  blocks.forEach((lines,i)=>pages.push({msg,index,lines,part:i+1,parts:blocks.length,total:messages.length}));
+ });
+ return {messages,compact,pages};
+}
+const msgTime=e=>{const t=Math.max(0,Math.floor(e?.[0]||0));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')};
+function controlCompact(b,m){
+ const plan=m.controlPlan||controlPlan(m.events,m.qual),msg=plan.messages[0];
+ if(!msg){b.text(69,47,'RACE CONTROL',C.yellow,1,58);b.text(69,53,'NO UPDATES',C.muted,1,58);return}
+ const index=Math.floor(Math.max(0,m.controlAge||0)/4000)%plan.compact.length;
+ const lap=msg.e[4],timestamp=lap!=null?'L'+lap:msgTime(msg.e);
+ // Preserve the 2-line space: clear category/age and explicit page count.
+ const header=plan.compact.length>1?'RC '+timestamp+' '+(index+1)+'/'+plan.compact.length:'CONTROL '+timestamp;
+ b.text(69,47,header,C.yellow,1,58);
+ plan.compact[index].forEach((line,i)=>b.text(69,53+i*6,line,C.white,1,58));
 }
 function renderBoard(b,m){
  const rows=m.rows||[],limit=[5,8,10].includes(m.limit)?m.limit:5;
@@ -49,8 +132,7 @@ function renderBoard(b,m){
   // Compact single-line header frees the full remaining height.
   b.text(0,0,m.stale?'STALE':m.source||'REPLAY',m.stale?C.yellow:C.muted,1,27);
   b.text(29,0,m.readout||'ORDER',C.white,1,37);
-  b.text(69,0,m.title||'PIT WALL',C.white,1,38);
-  b.text(107,0,m.stale?'STALE':m.flag==='RED'?'RED':m.flag==='CHEQUERED'?'FIN':flagLabel[m.flag]||'',flagColour(m.flag),1,21,'right');
+  b.text(69,1,'TRACK',C.muted,1,21);statusBox(b,m);
   b.rect(66,5,1,59,C.line);
  }else{
   header(b,m,m.title);b.rect(66,8,1,56,C.line);
@@ -77,9 +159,7 @@ function renderBoard(b,m){
  b.text(107,40,m.weather?.[3]==null?'?':m.weather[3]?'RAIN':'NO RN',m.weather?.[3]?C.blue:C.muted,1,21,'right');
 
  b.rect(68,46,60,1,C.line);
- b.text(69,47,'RACE CONTROL',C.yellow,1,58);
- const event=m.events?.at(-1)?.[1]||'NO MESSAGES';
- const lines=wrap(event,14);b.text(69,53,lines[0]||'',C.white,1,58);if(lines.length>1)b.text(69,59,lines[1]+(lines.length>2?' ...':''),C.white,1,58);
+ controlCompact(b,m);
 }
 function follow(b,m){
  header(b,m,m.followTitle||'FOLLOWING');
@@ -95,16 +175,13 @@ function weather(b,m){
 }
 function control(b,m){
  header(b,m,'RACE CONTROL');
- const events=(m.events||[]).slice(-2).reverse();if(!events.length){b.big(0,26,'NO MESSAGES',C.muted,128,2);return}
- let y=10;
- for(const e of events){
-  if(y>51)break;
-  const t=Math.max(0,Math.floor(e[0]||0));
-  b.text(1,y,String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'),C.yellow,1,126);y+=6;
-  const lines=wrap(e[1],31),max=Math.floor((64-y)/6)+1;
-  lines.slice(0,max).forEach((line,j)=>{if(y<=59){b.text(1,y,line+(j===max-1&&lines.length>max?' ...':''),C.white,1,126);y+=6}});
-  if(y<52){b.rect(0,y,128,1,C.line);y+=2}
- }
+ const plan=m.controlPlan||controlPlan(m.events,m.qual);
+ if(!plan.pages.length){b.big(0,26,'NO UPDATES',C.muted,128,2);return}
+ const p=plan.pages[Math.floor(Math.max(0,m.controlAge||0)/7000)%plan.pages.length],msg=p.msg,lap=msg.e[4];
+ const meta=(lap!=null?'LAP '+lap+'  ':'')+msgTime(msg.e)+'  MSG '+(p.index+1)+'/'+p.total+(p.parts>1?'  '+p.part+'/'+p.parts:'');
+ b.text(1,10,meta,C.muted,1,126);
+ b.big(0,18,msg.headline,['PENALTY','WARNING'].includes(msg.kind)?C.yellow:C.orange,128,2);
+ p.lines.forEach((line,j)=>b.text(1,30+j*6,line,C.white,1,126));
 }
 function countdown(b,m){
  header(b,m,'NEXT GRAND PRIX');
@@ -123,7 +200,7 @@ function standings(b,m){
 }
 function alert(b,m,a){
  const c=a.style==='red'?C.red:a.style==='green'?C.green:['yellow','sc'].includes(a.style)?C.yellow:a.style==='position'?C.orange:C.white;
- b.rect(0,0,128,2,c);b.rect(0,62,128,2,c);b.text(1,4,m.source||'REPLAY',C.muted,1,126,'center');
+ b.rect(0,0,128,2,c);b.rect(0,62,128,2,c);b.text(1,4,m.source||'REPLAY',C.muted,1,89,'center');statusBox(b,m);
  const title=a.title==='VIRTUAL SC'?'VSC':a.title;
  b.big(2,17,title,c,124,3);
  const detail=a.style==='red'?'SESSION SUSPENDED':a.title==='VIRTUAL SC'?'VIRTUAL SAFETY CAR':a.style==='chequered'&&m.flag==='CHEQUERED'&&!m.qual&&m.rows?.[0]?.position===1?'P1 '+m.rows[0].code:a.detail||'';
@@ -132,8 +209,7 @@ function alert(b,m,a){
 }
 function frame(m){
  const b=make();
- if(m.flag==='RED'&&!m.stale&&m.alerts)alert(b,m,{title:'RED FLAG',style:'red'});
- else if(m.alert&&!m.stale&&m.alerts)alert(b,m,m.alert);
+ if(m.alert&&!m.stale&&m.alerts&&(!m.alert.expectedFlag||m.alert.expectedFlag===m.flag))alert(b,m,m.alert);
  else if(m.page==='leaderboard'&&m.waiting){header(b,m,m.title);b.big(0,23,'AWAITING',C.white,128,2);b.big(0,38,'TIMING',C.muted,128,2)}
  else ({leaderboard:renderBoard,team:follow,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
  return b;
@@ -148,5 +224,5 @@ function draw(canvas,buffer){
   ctx.beginPath();ctx.arc(x*pitch+3,y*pitch+3,on?2.35:1.45,0,Math.PI*2);ctx.fill();
  }
 }
-root.PitWallLED={W,H,C,frame,draw,clean,wrap};
+root.PitWallLED={W,H,C,frame,draw,clean,wrap,controlEvents,controlPlan};
 })(globalThis);

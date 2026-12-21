@@ -1,20 +1,37 @@
 const assert=require('node:assert/strict');
 require('../led.js');
-const L=globalThis.PitWallLED,base={source:'REPLAY',title:'Silverstone',readout:'LAP 32/52',flag:'GREEN',alerts:true,limit:10,rows:Array.from({length:10},(_,i)=>({position:i+1,code:i===0?'NOR':i===1?'PIA':'ABC',color:'#ff8000',value:i===0?'LEADER':'+4.321',followed:i<2})),follow:[{position:1,code:'NOR',color:'#ff8000',value:'LEADER'},{position:2,code:'PIA',color:'#ff8000',value:'+4.321'}],followTitle:'McLaren',weather:[0,18,24,1],events:[[150,'10 SECOND TIME PENALTY FOR CAR 81 (PIA) CAUSING A COLLISION']]};
+const L=globalThis.PitWallLED,penalty=[3072,'FIA STEWARDS: 10 SECOND TIME PENALTY FOR CAR 81 (PIA) - SAFETY CAR INFRINGEMENT','Other',null,25],noise=[[3080,'CAR 16 (LEC) TIME 1:45.101 DELETED - TRACK LIMITS AT TURN 4 LAP 25','Other',null,25],[3081,'WAVED BLUE FLAG FOR CAR 23 (ALB)','Flag','BLUE',25],[3083,'CLEAR IN TRACK SECTOR 5','Flag','CLEAR',25]];
+const base={source:'REPLAY',title:'Silverstone',readout:'LAP 32/52',flag:'GREEN',alerts:true,limit:10,rows:Array.from({length:10},(_,i)=>({position:i+1,code:i===0?'NOR':i===1?'PIA':'ABC',color:'#ff8000',value:i===0?'LEADER':'+4.321',followed:i<2})),follow:[{position:1,code:'NOR',color:'#ff8000',value:'LEADER'},{position:2,code:'PIA',color:'#ff8000',value:'+4.321'}],followTitle:'McLaren',weather:[0,18,24,1],events:[penalty,...noise]};
 const f=(page,extra={})=>L.frame({...base,page,...extra});
 function chk(b){assert.equal(b.pixels.length,128*64*3);assert.ok(b.pixels.some(x=>x>0))}
+const entries=b=>b.entries.join(' '),pixel=(b,x,y)=>[...b.pixels.slice((y*128+x)*3,(y*128+x)*3+3)];
 for(const page of ['leaderboard','team','weather','control','countdown','drivers','teams','results'])chk(f(page));
-assert.match(f('leaderboard').entries.join(' '),/MCLAREN.*CONDITIONS.*RACE CONTROL/);
+assert.match(entries(f('leaderboard')), /MCLAREN.*CONDITIONS.*CONTROL L25.*PIA 10S PEN.*SC INFRINGE/);
 assert.ok(f('leaderboard').entries.includes('10'));
-assert.match(f('weather').entries.join(' '),/18°C.*24°C.*RAIN/);
-assert.match(f('weather',{weather:null}).entries.join(' '),/--.*--.*RAIN UNKNOWN/);
-assert.match(f('control').entries.join(' '),/10 SECOND TIME PENALTY FOR CAR 81.*CAUSING A COLLISION/);
-assert.match(f('leaderboard',{flag:'RED'}).entries.join(' '),/RED FLAG.*SESSION SUSPENDED/);
-assert.match(f('weather',{flag:'VSC',alert:{style:'sc',title:'VIRTUAL SC'}}).entries.join(' '),/VSC.*VIRTUAL SAFETY CAR/);
-assert.match(f('leaderboard',{flag:'SC'}).entries.join(' '),/LAP 32\/52.*SC/);
-assert.doesNotMatch(f('leaderboard',{flag:'RED',stale:true}).entries.join(' '),/SESSION SUSPENDED/);
-assert.match(f('countdown',{next:null}).entries.join(' '),/CALENDAR.*UPDATE NEEDED/);
-assert.match(f('countdown',{next:{circuit:'Suzuka',date:'2027-03-01T00:00:00Z'},now:Date.parse('2027-02-28T00:00:00Z')}).entries.join(' '),/SUZUKA.*01 DAYS/);
-console.log('PASS: true 128×64 framebuffers, all eight screens, missing data, ten rows, persistent/temporary alerts, stale feed override and countdown.');
-// Optional frame export for visual inspection of true pixel layout.
-if(process.env.LED_PREVIEW){const fs=require('node:fs'); for(const p of ['leaderboard','team','weather','control']){let b=f(p);fs.writeFileSync('/tmp/pit-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}let b=f('leaderboard',{flag:'RED'});fs.writeFileSync('/tmp/pit-red.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}
+assert.match(entries(f('weather')),/18°C.*24°C.*RAIN/);
+assert.match(entries(f('weather',{weather:null})),/--.*--.*RAIN UNKNOWN/);
+assert.match(entries(f('control')),/PIA 10S PEN.*10 SECOND TIME PENALTY FOR CAR 81.*SAFETY CAR INFRINGEMENT/);
+assert.deepEqual(L.controlEvents([penalty,...noise]).map(x=>x.e),[penalty]);
+assert.ok(L.controlEvents([penalty,...noise],true).some(x=>x.kind==='LAP DELETED'));
+const investigation=[3200,'FIA STEWARDS: Q1 INCIDENT INVOLVING CARS 22 (TSU), 12 (ANT), 81 (PIA), 6 (HAD), 23 (ALB) WILL BE INVESTIGATED AFTER THE SESSION - FAILING TO FOLLOW RACE DIRECTORS INSTRUCTIONS - MAXIMUM DELTA TIME','Other',null,null];
+const plan=L.controlPlan([penalty,investigation],true);
+assert.equal(plan.pages.length,3);
+assert.equal(plan.pages[0].part,1);assert.equal(plan.pages[1].part,2);
+assert.equal(plan.pages[0].msg,plan.pages[1].msg);
+assert.match(entries(f('control',{events:[penalty,investigation],qual:true,controlAge:7000})),/MAXIMUM DELTA TIME/);
+assert.match(entries(f('control',{events:[penalty,investigation],qual:true,controlAge:14000})),/10 SECOND TIME PENALTY/);
+for(const page of ['leaderboard','team','weather','control']){
+ for(const [flag,color,text] of [['GREEN',L.C.green,'GREEN'],['RED',L.C.red,'RED'],['SC',L.C.yellow,'SC'],['VSC',L.C.yellow,'VSC'],['YELLOW',L.C.yellow,'YELLOW'],['CHEQUERED',L.C.white,'FINISH']]){
+  const b=f(page,{flag});assert.deepEqual(pixel(b,91,0),color);assert.ok(b.entries.includes(text));
+  assert.doesNotMatch(entries(b),/SESSION SUSPENDED/); // a sustained flag never blocks the regular page
+ }
+}
+assert.match(entries(f('leaderboard',{flag:'RED',alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/RED FLAG.*SESSION SUSPENDED/);
+assert.match(entries(f('weather',{flag:'VSC',alert:{style:'sc',title:'VIRTUAL SC',expectedFlag:'VSC'}})),/VSC.*VIRTUAL SAFETY CAR/);
+assert.match(entries(f('leaderboard',{flag:'GREEN',alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/GREEN.*MCLAREN/);
+assert.doesNotMatch(entries(f('leaderboard',{flag:'RED',stale:true,alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/SESSION SUSPENDED/);
+assert.deepEqual(pixel(f('leaderboard',{flag:'RED',stale:true}),91,0),L.C.muted);
+assert.match(entries(f('countdown',{next:null})),/CALENDAR.*UPDATE NEEDED/);
+assert.match(entries(f('countdown',{next:{circuit:'Suzuka',date:'2027-03-01T00:00:00Z'},now:Date.parse('2027-02-28T00:00:00Z')})),/SUZUKA.*01 DAYS/);
+console.log('PASS: 128×64 framebuffers, filtered race-control summaries, complete paginated decisions, all status boxes, bounded alert model, stale feed override and countdown.');
+if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v141-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}

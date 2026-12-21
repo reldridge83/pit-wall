@@ -12,10 +12,22 @@ const evaluate=s=>vm.runInContext(s,context);
  evaluate(readFileSync(path.join(root,'archive.js'),'utf8'));evaluate(readFileSync(path.join(root,'led.js'),'utf8'));evaluate(readFileSync(path.join(root,'app.js'),'utf8'));await new Promise(r=>setImmediate(r));
  await evaluate('changeMode("race")');
  // Default LED integration; preserve legacy display regression tests below.
- evaluate('settings.displayAuto=false;run.race.t=2400;toggleDisplay()');assert.match(el('displayStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/REPLAY.*SILVERSTONE.*LAP/);assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*RACE CONTROL/);
+ evaluate('settings.displayAuto=false;run.race.t=2400;toggleDisplay()');assert.match(el('displayStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/REPLAY.*SILVERSTONE.*LAP/);assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*CONTROL/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/MCLAREN/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*AIR TEMP.*TRACK TEMP/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/RACE CONTROL/);
+ // Status transition is a one-shot wall-clock alert; current flag remains on every page.
+ evaluate('displayPage="leaderboard";run.race.t=119;clearAlert(true);processReplayAlerts(data.race,117,119,"race");renderDisplay()');
+ assert.match(el('ledCanvas')['aria-label'],/VSC.*VIRTUAL SAFETY CAR/);assert.ok(evaluate('alertExpires-Date.now()')<=3000);
+ evaluate('alertExpires=Date.now()-1');intervals[0]();
+ assert.match(el('ledCanvas')['aria-label'],/VSC.*LAP/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/VIRTUAL SAFETY CAR/);
+ evaluate('run.race.t=3073;clearAlert(true);renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/PIA 10S PEN.*SC INFRINGE/);
+ assert.equal(evaluate('ledReplayFlag(data.race,34)'),'YELLOW');assert.equal(evaluate('ledReplayFlag(data.race,50)'),'GREEN');
+ await evaluate('changeMode("qual")');evaluate('run.qual.t=700;renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/RED.*Q1/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
+ evaluate('processReplayAlerts(data.qual,670,700,"qual");renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/RED FLAG.*SESSION SUSPENDED/);
+ evaluate('alertExpires=Date.now()-1');intervals[0]();assert.match(el('ledCanvas')['aria-label'],/RED.*Q1/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
+ evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/RED.*P/);
+ await evaluate('changeMode("race")');
  evaluate('defaults.displayStyle="classic";settings.displayStyle="classic";toggleDisplay();run.race.t=0;settings.displayAuto=true;renderReplay()');
 
  assert.match(el('main').innerHTML,/British Grand Prix/);assert.equal(evaluate('data.race.totalLaps'),52);assert.equal(evaluate('raceCatalog().filter(x=>x.year===2026).length'),23);assert.equal(evaluate('raceCatalog().length'),30);assert.deepEqual(JSON.parse(evaluate('JSON.stringify(raceCatalog())')),JSON.parse(readFileSync(path.join(root,'data/archive.json'),'utf8')).races);assert.equal(archiveRequests.length,0);assert.equal((el('main').innerHTML.match(/<option value="\d+"[^>]*>\d{4} · /g)||[]).length,30);assert.doesNotMatch(el('main').innerHTML,/Archive list unavailable/);assert.match(el('main').innerHTML,/Historical race|2026 season/);assert.equal((el('board').innerHTML.match(/<tr class=/g)||[]).length,20);assert.match(el('leaderNote').textContent,/scroll for full field/);el('board').scrollTop=180;evaluate('renderReplay()');assert.equal(el('board').scrollTop,180);
@@ -112,7 +124,7 @@ const evaluate=s=>vm.runInContext(s,context);
  await evaluate('changeMode("race")');assert.match(el('main').innerHTML,/British Grand Prix/);
  // v1.3: select different real bundled races, maintain full grid, keep dedicated display fixed.
  evaluate('settings.display=false;settings.delay=0;settings.rows="10";settings.raceId=11326;delete data.race;run.race={t:0,playing:false,speed:20}');await evaluate('changeMode("race")');
- assert.equal(evaluate('data.race.sessionKey'),11326);assert.equal(evaluate('data.race.drivers.length'),22);assert.match(el('main').innerHTML,/2026/);assert.equal((el('board').innerHTML.match(/<tr class=/g)||[]).length,22);
+ assert.equal(evaluate('data.race.sessionKey'),11326);assert.equal(evaluate('ledReplayFlag(data.race,2045)'),'VSC');assert.equal(evaluate('ledReplayFlag(data.race,2060)'),'GREEN');assert.equal(evaluate('data.race.drivers.length'),22);assert.match(el('main').innerHTML,/2026/);assert.equal((el('board').innerHTML.match(/<tr class=/g)||[]).length,22);
  evaluate('run.race.t=4600;renderReplay()');assert.equal(context.document.body.dataset.trackState,'amber');
  el('board').scrollTop=411;evaluate('run.race.t=4605;renderReplay()');assert.equal(el('board').scrollTop,411);
  evaluate('settings.displayRows="5";toggleDisplay()');assert.equal((el('displayStage').innerHTML.match(/display-order-row /g)||[]).length,5);assert.match(el('displayMeta').textContent,/2026/);assert.ok(!el('main').innerHTML.includes('racePicker'));
@@ -135,7 +147,7 @@ const evaluate=s=>vm.runInContext(s,context);
  el('followPicker').onclick();el('followMode').value='favourite';el('followMode').onchange();el('followApply').onclick();
 
  // Same auto replay frame can switch to the Pi preview while retaining follow state.
- evaluate('settings.displayStyle="led";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/RED FLAG.*SESSION SUSPENDED/);
+ evaluate('settings.displayStyle="led";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/DEMO.*RED/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
  evaluate('settings.raceAlerts=false;clearAlert();displayPage="weather";renderAuto()');assert.match(el('ledCanvas')['aria-label'],/DEMO.*CONDITIONS.*AIR TEMP/);
  evaluate('settings.raceAlerts=true;settings.displayStyle="classic";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/display-leader-grid|display-team-view/);
  evaluate('stopDemo()');await new Promise(r=>setImmediate(r));
