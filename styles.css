@@ -219,3 +219,21 @@ body:is([data-track-state="amber"],[data-track-state="red"]) .grid-scroll .leade
  .display-fastest-line b{font-size:18px}
  .display-compact-event{font-size:13px}
 }
+
+/* 128×64 physical matrix preview, independent of the detailed dashboard. */
+body.led-mode{background:#080a0d!important;--bg:#080a0d;--track-panel:#101318;--track-line:#262c32}
+.led-mode .app{background:#080a0d}
+.led-mode .display-header,.led-mode .display-progress,.led-mode .race-alert{display:none!important}
+.led-mode .display-shell{grid-template-rows:minmax(0,1fr) auto;gap:8px}
+.led-mode .display-stage{align-items:center;justify-content:center;overflow:auto;gap:0;container-type:size}
+.led-mode .led-bezel{width:min(100%,1280px,calc(200vh - 230px));width:min(100%,1280px,calc(200dvh - 230px));max-width:100%;flex:none;padding:clamp(7px,1.25vw,16px);border-radius:8px;border:1px solid #393d43;background:#111316;box-shadow:0 9px 38px #0009,inset 0 1px 0 #54565a44;box-sizing:border-box}
+.led-mode .led-pixels{width:100%;height:auto;display:block;aspect-ratio:2/1;background:#07090b;border:1px solid #272a2e;box-sizing:border-box;image-rendering:auto}
+.led-bezel-caption{display:flex;justify-content:space-between;gap:8px;color:#6c737b;font-size:clamp(8px,1vw,11px);font-weight:700;letter-spacing:.08em;padding-top:7px}
+.led-mode .display-bar{background:#080a0d!important;border-color:#262c32;flex-wrap:wrap}
+.led-mode .display-view-controls{gap:6px}
+.led-mode .display-view-controls .follow-button{min-height:33px;color:#e3e7eb;border:1px solid #343b43;background:#1a2026;border-radius:7px;padding:5px 10px;font-size:12px;font-weight:800}
+.led-mode .display-view-controls .follow-button[hidden]{display:none}
+.led-mode .topbar nav{background:#14181d!important;border-color:#262c32!important}
+@supports(width:1cqh){.led-mode .led-bezel{width:min(100%,1280px,calc(200cqh - 76px));}}
+@media(max-width:760px) and (orientation:portrait){.led-mode .display-stage{container-type:normal;justify-content:flex-start;padding-top:clamp(24px,8vh,80px);flex:1}.led-mode .led-bezel{width:100%;}.led-mode .display-shell{min-height:70dvh}.led-mode .display-bar{position:static}.led-mode .display-view-controls{flex-wrap:wrap}.led-bezel-caption{letter-spacing:0}}
+@media(max-height:420px) and (orientation:landscape){.led-mode .led-bezel-caption{display:none}.led-mode .led-bezel{padding:5px;width:min(100%,calc(200dvh - 200px));}.led-mode .display-bar{gap:4px}}
