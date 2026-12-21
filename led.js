@@ -190,10 +190,9 @@ function renderBoard(b,m){
  b.text(69,28,'CONDITIONS',C.blue,1,58);
  b.text(69,34,'AIR '+temp(m.weather?.[1]),C.white,1,58);
  b.text(69,40,'TRK '+temp(m.weather?.[2]),C.white,1,36);
- // Use the conventional 5×7 font in the spare space alongside track
- // temperature. Four letters fit in 23 pixels without touching either divider.
+ // Match the adjacent temperatures: 3×5 font, same baseline and height.
  const condition=conditionLabel(m.weather);
- b.big(105,38,condition==='UNKNOWN'?'N/A':condition,conditionColour(condition),23,1,'right');
+ b.text(105,40,condition==='UNKNOWN'?'N/A':condition,conditionColour(condition),1,23,'right');
 
  b.rect(68,46,60,1,C.line);
  controlCompact(b,m);
@@ -202,7 +201,7 @@ function follow(b,m){
  header(b,m,m.followTitle||'FOLLOWING');
  const rows=m.follow||[];if(!rows.length){b.big(0,24,'NO TIMING',C.muted,128,2);return}
  const w=rows.length>1?63:128;
- rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,10,x.code,tc,w,3);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,(x.tyre||'TYRE -')+' PIT '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
+ rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,10,x.code,tc,w,3);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,'PIT STOPS '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
 }
 function weather(b,m){
  header(b,m,'CONDITIONS');

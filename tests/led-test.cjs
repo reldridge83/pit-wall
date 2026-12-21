@@ -11,14 +11,24 @@ assert.ok(f('leaderboard').entries.includes('10'));
 assert.match(entries(f('weather')),/18°C.*24°C.*RAIN/);
 assert.match(entries(f('weather',{weather:null})),/--.*--.*NO DATA/);
 // Both renderers use the same rainfall observation, with real missing values
-// kept distinct. The seven-pixel label does not overwrite temperatures.
+// kept distinct. The five-pixel label aligns with and does not overwrite temperatures.
 for(const [rain,label,compact,dedicated,col] of [[0,'DRY','DRY','DRY',L.C.white],[1,'RAIN','RAIN','RAIN',L.C.blue],[null,'UNKNOWN','N/A','NO DATA',L.C.muted],['0','DRY','DRY','DRY',L.C.white],['1','RAIN','RAIN','RAIN',L.C.blue]]){
  const w=[0,19,25,rain],board=f('leaderboard',{weather:w}),missing=f('leaderboard',{weather:[0,19,25,null]});
  assert.equal(L.conditionLabel(w),label);
  assert.ok(board.entries.includes('AIR 19°C')&&board.entries.includes('TRK 25°C')&&board.entries.includes(compact));
  assert.ok(f('weather',{weather:w}).entries.includes(dedicated));
- for(let y=0;y<64;y++)for(let x=0;x<128;x++)if(x<105||y<38||y>44)assert.deepEqual(pixel(board,x,y),pixel(missing,x,y));
- assert.ok(Array.from({length:7},(_,j)=>Array.from({length:23},(_,i)=>pixel(board,105+i,38+j))).flat().some(p=>p.every((v,i)=>v===col[i])));
+ for(let y=0;y<64;y++)for(let x=0;x<128;x++)if(x<105||y<40||y>44)assert.deepEqual(pixel(board,x,y),pixel(missing,x,y));
+ assert.ok(Array.from({length:5},(_,j)=>Array.from({length:23},(_,i)=>pixel(board,105+i,40+j))).flat().some(p=>p.every((v,i)=>v===col[i])));
+}
+// The footer is explicit, including zero, unknown and two-digit stop counts.
+for(const pit of [0,1,12,null]){
+ const drivers=[{position:1,code:'PIA',value:'LEADER',tyre:'I',pit},{position:2,code:'NOR',value:'+4.056',tyre:'M',pit}];
+ for(const follow of [drivers,drivers.slice(0,1)]){
+  const b=f('team',{follow});
+  assert.equal(b.entries.filter(s=>s==='PIT STOPS '+(pit??'-')).length,follow.length);
+  assert.ok(!b.entries.some(s=>/^[IM] PIT/.test(s)));
+  assert.ok(!f('team',{follow,qual:true}).entries.some(s=>s.startsWith('PIT STOPS')));
+ }
 }
 assert.equal(L.conditionLabel(null),'UNKNOWN');
 assert.equal(L.conditionLabel([0,19,25,undefined]),'UNKNOWN');
@@ -75,4 +85,4 @@ for(let y=47;y<58;y++)assert.deepEqual(pixel(wideGap,63,y),L.C.line);
 assert.match(entries(f('countdown',{next:null})),/CALENDAR.*UPDATE NEEDED/);
 assert.match(entries(f('countdown',{next:{circuit:'Suzuka',date:'2027-03-01T00:00:00Z'},now:Date.parse('2027-02-28T00:00:00Z')})),/SUZUKA.*01 DAYS/);
 console.log('PASS: 128×64 framebuffers, filtered race-control summaries, complete paginated decisions, leaderboard-only compact status box, conventional large glyphs, bounded alert model, stale feed override and countdown.');
-if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v144-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}
+if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v145-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}
