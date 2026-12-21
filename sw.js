@@ -1,4 +1,4 @@
-const CACHE='pit-wall-v1.4.6';
+const CACHE='pit-wall-v1.5.0';
 const CORE=['./','./index.html','./styles.css','./app.js','./led.js','./archive.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./data/race.json','./data/qual.json','./data/season.json'];
 const OPTIONAL=['./data/replays/11326.json','./data/replays/9636.json'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(async c=>{await c.addAll(CORE);await Promise.allSettled(OPTIONAL.map(path=>c.add(path)))}).then(()=>self.skipWaiting()))});

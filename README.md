@@ -1,6 +1,13 @@
-# Pit Wall v1.4.6
+# Pit Wall v1.5.0
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.5.0 — tyre strategy and intelligent rotation
+- New dedicated **Tyre strategy** page for the currently followed driver(s), in race replay, Auto demo and configured live race sessions. The native 128 × 64 frame shows a colour-coded tyre ring, complete compound name, tyre age including the current lap, and explicitly labelled pit-stop count. The detailed display has the same readout. Data comes from the existing stints, lap and pit records; unknown values are shown with a dash, not guessed. No extra API endpoints or subscriptions. Qualifying and sessions without followed drivers do not get a strategy page.
+- **Settings → Dedicated display → Automatic rotation** has separate durations (5, 8, 10, 15, 20, 30, 45 or 60 seconds, or Off) for every race and between-race screen. Defaults: leaderboard 20s, Following 10s, strategy 8s, conditions 5s, race control 10s, between-race pages 15s. Off skips a page in auto rotation but manual arrows can still reach it. If all relevant pages are off, the first available page stays visible. Race control may remain longer for long multi-part decisions. The new defaults replace the previous global rotation interval; other saved settings remain intact.
+- **Flag popup fix:** popup expiry no longer restarts the underlying page rotation or race-control message clock. Consecutive LED flag changes share a 2–3 second popup window; the latest change can replace the text but cannot extend the deadline. A four-second quiet period follows so repeated warnings cannot monopolise the matrix. After the popup, an overdue automatic page advances normally. The persistent leaderboard flag continues to reflect current track status even while popup alerts are rate-limited. Manual navigation, scrubbing, and session changes still clear alerts as before.
+- Tested actual native pixel frames, all five regression suites, setting persistence and rapid VSC/SC/red/green bursts on both historical replay and Auto demo. Raspberry Pi hardware and a paid live session remain untested.
+- **Upgrade from v1.4.6:** extract and replace **app.js, led.js, index.html, styles.css, sw.js and README.md** in the existing repository. Commit, allow Vercel to redeploy, and hard-refresh. The dashboard footer should show **v1.5.0**.
 
 ## v1.4.6 — distinct compact N
 - The small uppercase N now has a conventional descending diagonal between two vertical stems. It is four pixels wide instead of three, with the same five-pixel height and one-pixel letter gap. NOR, RAIN, GREEN and other labels are distinct from words containing M.

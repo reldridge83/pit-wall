@@ -13,7 +13,7 @@
  <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.4.6 · Independent timing</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.5.0 · Independent timing</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
@@ -29,7 +29,20 @@
   <label>Display appearance<select id="displayStyle"><option value="led">128 × 64 LED matrix (Pi preview)</option><option value="classic">Detailed display</option></select></label>
   <label>Display leaderboard rows<select id="displayRows"><option value="5">Top 5 (largest)</option><option value="8">Top 8</option><option value="10">Top 10</option></select></label>
   <label class="check-label"><input type="checkbox" id="displayAuto"> Automatically rotate display screens</label>
-  <label>Rotate every<select id="displaySeconds"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option></select></label>
+  <div class="rotation-settings">
+   <h4>Automatic rotation · during races</h4>
+   <label>Leaderboard<select id="rotation-leaderboard"></select></label>
+   <label>Following<select id="rotation-team"></select></label>
+   <label>Tyre strategy<select id="rotation-strategy"></select></label>
+   <label>Track conditions (LED)<select id="rotation-weather"></select></label>
+   <label>Race control<select id="rotation-control"></select></label>
+   <h4>Between races</h4>
+   <label>Countdown<select id="rotation-countdown"></select></label>
+   <label>Driver standings<select id="rotation-drivers"></select></label>
+   <label>Constructor standings<select id="rotation-teams"></select></label>
+   <label>Latest race results<select id="rotation-results"></select></label>
+   <small>Off skips a screen in automatic rotation; you can still select it manually. If all screens are off, the primary screen stays visible. Long race-control messages may need extra time.</small>
+  </div>
   <label class="check-label"><input type="checkbox" id="raceAlerts"> Show brief race flag alerts (position alerts in detailed view)</label>
  </section>
  <section class="settings-group">

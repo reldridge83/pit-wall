@@ -5,7 +5,7 @@ const base={source:'REPLAY',title:'Silverstone',readout:'LAP 32/52',flag:'GREEN'
 const f=(page,extra={})=>L.frame({...base,page,...extra});
 function chk(b){assert.equal(b.pixels.length,128*64*3);assert.ok(b.pixels.some(x=>x>0))}
 const entries=b=>b.entries.join(' '),pixel=(b,x,y)=>[...b.pixels.slice((y*128+x)*3,(y*128+x)*3+3)];
-for(const page of ['leaderboard','team','weather','control','countdown','drivers','teams','results'])chk(f(page));
+for(const page of ['leaderboard','team','strategy','weather','control','countdown','drivers','teams','results'])chk(f(page));
 assert.match(entries(f('leaderboard')), /MCLAREN.*CONDITIONS.*CONTROL L25.*PIA 10S PEN.*SC INFRINGE/);
 assert.ok(f('leaderboard').entries.includes('10'));
 // Distinct 4×5 N: both upright stems, descending diagonal, a full gap,
@@ -20,6 +20,18 @@ assert.deepEqual(masks(newN,124,40,4),[9,13,11,9,9]); // RAIN ends at right edge
 assert.ok(newN.entries.includes('NOR')&&newN.entries.includes('RAIN'));
 assert.ok(f('leaderboard',{flag:'CHEQUERED'}).entries.includes('FINISH'));
 assert.match(entries(f('weather')),/18°C.*24°C.*RAIN/);
+const strategyDrivers=[{code:'PIA',color:'#ff8000',lap:29,st:[20,40,'MEDIUM',3],pit:1},{code:'NOR',color:'#ff8000',lap:29,st:[26,40,'INTERMEDIATE',0],pit:2}];
+const strategy=f('strategy',{follow:strategyDrivers});
+assert.match(entries(strategy),/TYRE STRATEGY.*PIA.*M 13 LAPS MEDIUM PIT STOPS 1.*NOR.*I 4 LAPS INTERMEDIATE PIT STOPS 2/);
+assert.deepEqual(pixel(strategy,63,31),L.C.line);
+assert.deepEqual(pixel(strategy,15,23),[255,210,82]); // tyre ring
+assert.deepEqual(pixel(strategy,79,23),[84,226,161]); // intermediate ring
+assert.match(entries(f('strategy',{follow:[{code:'ZZZ',unavailable:true}]})),/ZZZ NO TIMING/);
+assert.match(entries(f('strategy',{follow:[{code:'PIA',lap:1,pit:null}]})),/TYRE UNKNOWN PIT STOPS -/);
+assert.equal(L.strategyInfo({lap:10,st:[7,15,'HARD',null]}).age,null);
+assert.equal(L.strategyInfo({lap:10,st:[7,15,'HARD',4]}).age,8);
+assert.equal(L.strategyInfo({pit:0}).pit,0);
+assert.equal(L.strategyInfo({pit:null}).pit,null);
 assert.match(entries(f('weather',{weather:null})),/--.*--.*NO DATA/);
 // Both renderers use the same rainfall observation, with real missing values
 // kept distinct. The five-pixel label aligns with and does not overwrite temperatures.
@@ -62,7 +74,7 @@ for(const [flag,color,text] of [['GREEN',L.C.green,'GREEN'],['RED',L.C.red,'RED'
   for(let y=7;y<64;y++)for(let x=0;x<128;x++)assert.deepEqual(pixel(b,x,y),pixel(noFlag,x,y));
   assert.doesNotMatch(entries(b),/SESSION SUSPENDED/);
  }
- for(const page of ['team','weather','control','countdown','drivers','teams','results']){
+ for(const page of ['team','strategy','weather','control','countdown','drivers','teams','results']){
   assert.deepEqual(f(page,{flag}).pixels,f(page,{flag:null}).pixels);
   assert.deepEqual(f(page,{flag}).entries,f(page,{flag:null}).entries);
  }
@@ -96,4 +108,4 @@ for(let y=47;y<58;y++)assert.deepEqual(pixel(wideGap,63,y),L.C.line);
 assert.match(entries(f('countdown',{next:null})),/CALENDAR.*UPDATE NEEDED/);
 assert.match(entries(f('countdown',{next:{circuit:'Suzuka',date:'2027-03-01T00:00:00Z'},now:Date.parse('2027-02-28T00:00:00Z')})),/SUZUKA.*01 DAYS/);
 console.log('PASS: 128×64 framebuffers, filtered race-control summaries, complete paginated decisions, leaderboard-only compact status box, conventional large glyphs, bounded alert model, stale feed override and countdown.');
-if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v146-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}
+if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v150-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}

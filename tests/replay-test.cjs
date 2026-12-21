@@ -1,7 +1,7 @@
 /* Dependency-free data and rendering logic smoke tests. Run: node tests/replay-test.cjs */
 const {readFileSync}=require('node:fs');const path=require('node:path');const vm=require('node:vm');const assert=require('node:assert/strict');
 const root=path.join(__dirname,'..');const elements={};
-const el=id=>elements[id]??=( {id,value:'',innerHTML:'',textContent:'',style:{},dataset:{},scrollTop:0,checked:false,open:false,classList:{toggle(){}},addEventListener(){},setAttribute(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false},focus(){}} );
+const el=id=>elements[id]??=( {id,value:'',innerHTML:'',textContent:'',style:{},dataset:{},scrollTop:0,checked:false,open:false,classList:{toggle(){}},addEventListener(type,fn){this['on'+type]=fn},setAttribute(k,v){this[k]=v},showModal(){this.open=true},close(){this.open=false},focus(){}} );
 const storage=new Map(), intervals=[],archiveRequests=[];let elapsedPerf=0;
 const context=vm.createContext({console,Date,Intl,Map,Number,Math,JSON,Array,String,AbortController,setTimeout,performance:{now:()=>elapsedPerf},setInterval:fn=>{intervals.push(fn);return intervals.length},alert(){},
 document:{body:{dataset:{},classList:{toggle(){}}},getElementById:el,querySelectorAll:()=>[],querySelector:()=>el('brand'),addEventListener(){},visibilityState:'visible',documentElement:{},activeElement:{tagName:'BODY'}},
@@ -14,9 +14,17 @@ const evaluate=s=>vm.runInContext(s,context);
  assert.equal(evaluate('weatherLabel([0,19,25,1])'),'Rain');
  assert.equal(evaluate('weatherLabel(null)'),'Unknown');
  await evaluate('changeMode("race")');
+ for(const page of ['leaderboard','team','strategy','weather','control','countdown','drivers','teams','results'])assert.ok(readFileSync(path.join(root,'index.html'),'utf8').includes('id="rotation-'+page+'"'));
+ assert.equal(el('rotation-leaderboard').value,'20');assert.equal(el('rotation-strategy').value,'8');
+ assert.match(el('rotation-strategy').innerHTML,/option value="0">Off/);
+ el('rotation-strategy').value='15';el('rotation-strategy').oninput();
+ assert.equal(evaluate('rotationDuration("strategy")'),15);
+ assert.equal(JSON.parse(storage.get('pitwall-v1-settings')).rotationSeconds.strategy,15);
+ el('rotation-strategy').value='8';el('rotation-strategy').oninput();
  // Default LED integration; preserve legacy display regression tests below.
  evaluate('settings.displayAuto=false;run.race.t=2400;toggleDisplay()');assert.match(el('displayStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/REPLAY.*SILVERSTONE.*LAP/);assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*CONTROL/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/MCLAREN/);
+ evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/TYRE STRATEGY.*PIA|TYRE STRATEGY.*NOR/);assert.match(el('ledCanvas')['aria-label'],/LAPS.*PIT STOPS/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*AIR TEMP.*TRACK TEMP/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/RACE CONTROL/);
  // Status transition is a one-shot wall-clock alert; current flag remains on the leaderboard.
@@ -24,6 +32,26 @@ const evaluate=s=>vm.runInContext(s,context);
  assert.match(el('ledCanvas')['aria-label'],/VSC.*VIRTUAL SAFETY CAR/);assert.ok(evaluate('alertExpires-Date.now()')<=3000);
  evaluate('alertExpires=Date.now()-1');intervals[0]();
  assert.match(el('ledCanvas')['aria-label'],/VSC.*LAP/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/VIRTUAL SAFETY CAR/);
+ // v1.5: a burst of status changes cannot keep a page alive indefinitely.
+ evaluate('clearAlert(true);settings.displayAuto=true;displayPage="leaderboard";displayRotated=Date.now()-25000;emitTimingAlert(ledStatusAlert("GREEN","VSC"))');
+ const burstEnd=evaluate('alertExpires'),pageStart=evaluate('displayRotated');
+ evaluate('emitTimingAlert(ledStatusAlert("VSC","SC"));emitTimingAlert(ledStatusAlert("SC","RED"));emitTimingAlert(ledStatusAlert("RED","GREEN"))');
+ assert.equal(evaluate('alertExpires'),burstEnd);assert.equal(evaluate('displayRotated'),pageStart);
+ assert.equal(evaluate('ledAlert.expectedFlag'),'GREEN');
+ evaluate('alertExpires=Date.now()-1');intervals[0]();
+ assert.equal(evaluate('displayRotated'),pageStart);
+ evaluate('emitTimingAlert(ledStatusAlert("GREEN","SC"))');assert.equal(evaluate('ledAlert'),null); // cooldown
+ intervals[1]();assert.equal(evaluate('displayPage'),'team'); // no restart of the 20s timer
+ // Per-screen rotation works, off only affects auto, and all-off has a safe fallback.
+ evaluate('settings.rotationSeconds={...rotationDefaults,team:0,strategy:8};displayPage="leaderboard";displayRotated=Date.now()-21000');
+ intervals[1]();assert.equal(evaluate('displayPage'),'strategy');
+ evaluate('displayRotated=Date.now()-4000');intervals[1]();assert.equal(evaluate('displayPage'),'strategy');
+ evaluate('displayRotated=Date.now()-9000');intervals[1]();assert.equal(evaluate('displayPage'),'weather');
+ evaluate('advanceDisplay(-1);advanceDisplay(-1)');assert.equal(evaluate('displayPage'),'team'); // manual still available
+ evaluate('settings.rotationSeconds={...rotationDefaults,leaderboard:0,team:0,strategy:0,weather:0,control:0}');
+ assert.equal(evaluate('rotationPages().join(",")'),'leaderboard');intervals[1]();assert.equal(evaluate('displayPage'),'leaderboard');
+ evaluate('settings.rotationSeconds=rotationDefaults;settings.displayAuto=false;clearAlert(true);');
+
  evaluate('run.race.t=3073;clearAlert(true);renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/PIA 10S PEN.*SC INFRINGE/);
  assert.equal(evaluate('ledReplayFlag(data.race,34)'),'YELLOW');assert.equal(evaluate('ledReplayFlag(data.race,50)'),'GREEN');
  await evaluate('changeMode("qual")');evaluate('run.qual.t=700;renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/RED.*Q1/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
@@ -77,6 +105,7 @@ const evaluate=s=>vm.runInContext(s,context);
  el('followPicker').onclick();el('followMode').value='favourite';el('followMode').onchange();el('followApply').onclick();assert.match(el('displayStage').innerHTML,/McLaren/);
 
  evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/display-driver-card/);assert.match(el('displayStage').innerHTML,/PIA/);
+ evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/Tyre strategy/);assert.match(el('displayStage').innerHTML,/PIT STOPS/);
  evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/display-control-row/);
  evaluate('settings.displayAuto=true;displayRotated=Date.now()-16000');intervals[1]();assert.equal(evaluate('displayPage'),'leaderboard');
  evaluate('settings.displayRows="8";renderDisplay()');assert.equal((el('displayStage').innerHTML.match(/display-order-row /g)||[]).length,8);
@@ -151,7 +180,13 @@ const evaluate=s=>vm.runInContext(s,context);
 
  // Same auto replay frame can switch to the Pi preview while retaining follow state.
  evaluate('settings.displayStyle="led";displayPage="leaderboard";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/DEMO.*RED/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
- evaluate('settings.raceAlerts=false;clearAlert();displayPage="weather";renderAuto()');assert.match(el('ledCanvas')['aria-label'],/DEMO.*CONDITIONS.*AIR TEMP/);
+ evaluate('settings.raceAlerts=false;clearAlert();displayPage="strategy";renderAuto()');assert.match(el('ledCanvas')['aria-label'],/DEMO.*TYRE STRATEGY.*PIT STOPS/);
+ evaluate('settings.raceAlerts=true;clearAlert(true);settings.displayAuto=true;displayPage="leaderboard";displayRotated=Date.now()-25000;emitTimingAlert(ledStatusAlert("GREEN","VSC"),"DEMO")');
+ const autoDeadline=evaluate('alertExpires'),autoPageStart=evaluate('displayRotated');
+ evaluate('emitTimingAlert(ledStatusAlert("VSC","SC"),"DEMO")');assert.equal(evaluate('alertExpires'),autoDeadline);
+ evaluate('alertExpires=Date.now()-1');intervals[0]();assert.equal(evaluate('displayRotated'),autoPageStart);
+ intervals[1]();assert.equal(evaluate('displayPage'),'team');
+ evaluate('settings.displayAuto=false;settings.raceAlerts=false;clearAlert();displayPage="weather";renderAuto()');assert.match(el('ledCanvas')['aria-label'],/DEMO.*CONDITIONS.*AIR TEMP/);
  evaluate('settings.raceAlerts=true;settings.displayStyle="classic";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/display-leader-grid|display-team-view/);
  evaluate('stopDemo()');await new Promise(r=>setImmediate(r));
  assert.equal(archiveRequests.length,0);console.log('PASS: v1.3.4 dedicated Display three-panel sidebar, penalties, Follow selection and focus rotation; shared Dashboard state and Auto demo.');console.log('PASS: v1.3.3 dashboard follow control, favourite/team/drivers, duplicate validation, persistence, unavailable drivers, row highlights and Auto demo.');console.log('PASS: v1.3.2 three-panel dashboard order for replay, qualifying, no favourite team and Auto demo.');console.log('PASS: v1.3.1 archive selector and Auto mode work even when archive.json returns 404; embedded catalogue matches source manifest.');

@@ -223,6 +223,31 @@ function follow(b,m){
  const w=rows.length>1?63:128;
  rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,10,x.code,tc,w,3);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,'PIT STOPS '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
 }
+// Shared strategy readout: use the existing timing stint and lap data.
+// The age includes the current lap, consistent with the dashboard.
+const strategyCompounds={SOFT:['S','#ff454c'],MEDIUM:['M','#ffd252'],HARD:['H','#f4f5f7'],INTERMEDIATE:['I','#54e2a1'],WET:['W','#58aaff']};
+function strategyInfo(x){
+ const name=String(x.st?.[2]||'').toUpperCase(),known=strategyCompounds[name];
+ const validAge=known&&Number.isInteger(x.lap)&&x.lap>=1&&Number.isInteger(x.st?.[0])&&x.st[0]<=x.lap&&Number.isInteger(x.st?.[3])&&x.st[3]>=0;
+ return {compound:known?name:'TYRE UNKNOWN',letter:known?known[0]:'?',hex:known?known[1]:'#8e9aa6',age:validAge?x.lap-x.st[0]+1+x.st[3]:null,pit:Number.isInteger(x.pit)&&x.pit>=0?x.pit:null};
+}
+function strategy(b,m){
+ header(b,m,'TYRE STRATEGY');
+ const rows=(m.follow||[]).slice(0,2);if(!rows.length){b.big(0,26,'NO FOLLOWED',C.muted,128,2);b.big(0,40,'DRIVERS',C.muted,128,2);return}
+ rows.forEach((x,i)=>{
+  const left=rows.length===1?32:i*64,w=63,info=strategyInfo(x),c=colour(info.hex);
+  if(i)b.rect(63,10,1,54,C.line);
+  b.big(left,10,x.code,colour(x.color),w,2);
+  if(x.unavailable){b.text(left,34,'NO TIMING',C.muted,1,w,'center');return}
+  // Native pixels, not rasterized browser graphics.
+  for(let dy=-10;dy<=10;dy++)for(let dx=-10;dx<=10;dx++){const r=dx*dx+dy*dy;if(r<=100&&r>=58)b.dot(left+15+dx,33+dy,c)}
+  b.big(left+5,30,info.letter,c,21,1);
+  b.big(left+30,23,info.age??'-',C.white,33,3);
+  b.text(left+30,39,'LAPS',C.muted,1,33,'center');
+  b.text(left,47,info.compound,c,1,w,'center');
+  b.text(left,58,'PIT STOPS '+(info.pit??'-'),C.white,1,w,'center');
+ });
+}
 function weather(b,m){
  header(b,m,'CONDITIONS');
  b.text(0,12,'AIR TEMP',C.blue,1,63,'center');b.text(64,12,'TRACK TEMP',C.orange,1,64,'center');b.rect(63,10,1,32,C.line);
@@ -268,7 +293,7 @@ function frame(m){
  const b=make();
  if(m.alert&&!m.stale&&m.alerts&&(!m.alert.expectedFlag||m.alert.expectedFlag===m.flag))alert(b,m,m.alert);
  else if(m.page==='leaderboard'&&m.waiting){header(b,m,m.title,true);b.big(0,23,'AWAITING',C.white,128,2);b.big(0,38,'TIMING',C.muted,128,2)}
- else ({leaderboard:renderBoard,team:follow,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
+ else ({leaderboard:renderBoard,team:follow,strategy,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
  return b;
 }
 function draw(canvas,buffer){
@@ -281,5 +306,5 @@ function draw(canvas,buffer){
   ctx.beginPath();ctx.arc(x*pitch+3,y*pitch+3,on?2.35:1.45,0,Math.PI*2);ctx.fill();
  }
 }
-root.PitWallLED={W,H,C,frame,draw,clean,wrap,controlEvents,controlPlan,conditionLabel};
+root.PitWallLED={W,H,C,frame,draw,clean,wrap,controlEvents,controlPlan,conditionLabel,strategyInfo};
 })(globalThis);
