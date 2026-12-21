@@ -56,7 +56,7 @@ const sets={
  drivers:[driver(4,'NOR','McLaren'),driver(81,'PIA','McLaren')],
  position:[{driver_number:4,position:1,date:iso(-5000)},{driver_number:81,position:2,date:iso(-5000)}],
  intervals:[{driver_number:4,gap_to_leader:null,interval:null,date:iso(-2000)},{driver_number:81,gap_to_leader:1.234,interval:1.234,date:iso(-2000)}],
- laps:[{driver_number:4,lap_number:6,lap_duration:91.123,date_start:iso(-90000),is_pit_out_lap:false},{driver_number:81,lap_number:6,lap_duration:91.456,date_start:iso(-90000),is_pit_out_lap:false}],
+ laps:[{driver_number:4,lap_number:6,lap_duration:91.123,date_start:iso(-100000),is_pit_out_lap:false},{driver_number:81,lap_number:6,lap_duration:91.456,date_start:iso(-90000),is_pit_out_lap:false}],
  race_control:[{date:iso(-590000),category:'SessionStatus',message:'SESSION STARTED'},{date:iso(-30000),category:'SafetyCar',message:'VIRTUAL SAFETY CAR DEPLOYED'}],
  stints:[{driver_number:4,lap_start:1,lap_end:6,tyre_age_at_start:0,compound:'MEDIUM'}],
  pit:[],weather:[{date:iso(-20000),air_temperature:19,track_temperature:26,rainfall:0,humidity:71}]
@@ -68,10 +68,19 @@ globalThis.fetch=async(url,opts)=>{
  if(u.pathname==='/v1/sessions'){if(u.searchParams.get('session_key')){assert.equal(opts.headers.Authorization,'Bearer mock-upstream-token');return Response.json([fixture.race.session])}return Response.json([session,next])}
  assert.equal(opts.headers.Authorization,'Bearer mock-upstream-token');assert.equal(u.searchParams.get('session_key'),'777');
  const ep=u.pathname.split('/').at(-1);if(ep==='intervals')assert.ok(u.searchParams.get('date>'));
+ if(ep==='location'){
+  assert.ok(u.searchParams.get('date>')&&u.searchParams.get('date<'));
+  if(u.searchParams.has('driver_number')){
+   const n=Number(u.searchParams.get('driver_number')),lo=Date.parse(u.searchParams.get('date>'))+500,hi=Date.parse(u.searchParams.get('date<'))-500;
+   return Response.json(Array.from({length:101},(_,i)=>({driver_number:n,date:new Date(lo+(hi-lo)*i/100).toISOString(),x:Math.round(1000*Math.cos(i*2*Math.PI/100)),y:Math.round(700*Math.sin(i*2*Math.PI/100))})));
+  }
+  return Response.json([{driver_number:4,date:iso(-3000),x:950,y:10},{driver_number:81,date:iso(-2000),x:800,y:200}]);
+ }
  return Response.json(sets[ep]||[])
 };
 res=await POST(req('test',{method:'POST',headers:{cookie}}));assert.equal(res.status,200);const result=await res.json();assert.equal(result.ok,true);assert.doesNotMatch(JSON.stringify(result),/mock-upstream-token|mock-password/);
 res=await POST(req('frame',{method:'POST',headers:{cookie}}));assert.equal(res.status,200);const frame=await res.json();
+assert.equal(frame.circuit.status,'READY');assert.ok(frame.circuit.trace.length>45);assert.equal(frame.circuit.points.length,2);
 assert.equal(frame.state,'active');assert.equal(frame.flag,'VSC');assert.equal(frame.rows[0].code,'NOR');assert.equal(frame.rows[1].gap,1.234);assert.equal(frame.lap,6);assert.equal(frame.weather[2],26);assert.equal(frame.next.id,778);assert.ok(frame.checkedAt);
 assert.equal(res.headers.get('cache-control').includes('no-store'),true);
 const count=calls.length;res=await POST(req('frame',{method:'POST',headers:{cookie}}));assert.equal((await res.json()).flag,'VSC');assert.equal(calls.length,count);

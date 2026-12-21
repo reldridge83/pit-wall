@@ -250,3 +250,8 @@ body.led-mode{background:#080a0d!important;--bg:#080a0d;--track-panel:#101318;--
 .strategy-age{font-size:clamp(25px,min(7vw,9vh),80px);font-weight:950;line-height:1}
 .strategy-age small,.strategy-pits{font-size:clamp(11px,1.4vw,18px);font-weight:800}
 .strategy-pits,.strategy-no-data{color:var(--muted)}
+/* The classic display also uses the native matrix map without stretching it. */
+.display-stage.circuit-stage,.auto-stage.circuit-stage{align-items:center;justify-content:center}
+.circuit-stage .led-bezel{width:min(100%,1000px,calc(190dvh - 210px));max-width:100%;margin:auto;padding:10px;background:#111316;border:1px solid #393d43;border-radius:8px}
+.circuit-stage .led-pixels{display:block;width:100%;height:auto;aspect-ratio:2/1;background:#07090b}
+@media(max-width:650px){.circuit-stage .led-bezel{width:100%}}

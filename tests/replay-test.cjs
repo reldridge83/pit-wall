@@ -9,12 +9,12 @@ localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigat
 fetch:async url=>{if(url.includes('archive.json')){archiveRequests.push(url);return{ok:false,status:404}}return{ok:true,json:async()=>url.startsWith('/api/live')?{configured:false,unlocked:false}:JSON.parse(readFileSync(path.join(root,url),'utf8'))}}});
 const evaluate=s=>vm.runInContext(s,context);
 (async()=>{
- evaluate(readFileSync(path.join(root,'archive.js'),'utf8'));evaluate(readFileSync(path.join(root,'led.js'),'utf8'));evaluate(readFileSync(path.join(root,'app.js'),'utf8'));await new Promise(r=>setImmediate(r));
+ evaluate(readFileSync(path.join(root,'archive.js'),'utf8'));evaluate(readFileSync(path.join(root,'circuit.js'),'utf8'));evaluate(readFileSync(path.join(root,'led.js'),'utf8'));evaluate(readFileSync(path.join(root,'app.js'),'utf8'));await new Promise(r=>setImmediate(r));
  assert.equal(evaluate('weatherLabel([0,19,25,0])'),'Dry');
  assert.equal(evaluate('weatherLabel([0,19,25,1])'),'Rain');
  assert.equal(evaluate('weatherLabel(null)'),'Unknown');
  await evaluate('changeMode("race")');
- for(const page of ['leaderboard','team','strategy','weather','control','countdown','drivers','teams','results'])assert.ok(readFileSync(path.join(root,'index.html'),'utf8').includes('id="rotation-'+page+'"'));
+ for(const page of ['leaderboard','team','strategy','weather','control','map','countdown','drivers','teams','results'])assert.ok(readFileSync(path.join(root,'index.html'),'utf8').includes('id="rotation-'+page+'"'));
  assert.equal(el('rotation-leaderboard').value,'20');assert.equal(el('rotation-strategy').value,'8');
  assert.match(el('rotation-strategy').innerHTML,/option value="0">Off/);
  el('rotation-strategy').value='15';el('rotation-strategy').oninput();
@@ -27,6 +27,11 @@ const evaluate=s=>vm.runInContext(s,context);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/TYRE STRATEGY.*PIA|TYRE STRATEGY.*NOR/);assert.match(el('ledCanvas')['aria-label'],/LAPS.*PIT STOPS/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*AIR TEMP.*TRACK TEMP/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/RACE CONTROL/);
+ evaluate('advanceDisplay(1)');assert.equal(evaluate('displayPage'),'map');
+ await new Promise(r=>setImmediate(r));evaluate('renderDisplay()');
+ assert.match(el('ledCanvas')['aria-label'],/SILVERSTONE.*LAP.*(?:PIA|NOR) P/);
+ assert.equal(evaluate('PitWallCircuit.replay(data.race,2400).status'),'READY');
+
  // Status transition is a one-shot wall-clock alert; current flag remains on the leaderboard.
  evaluate('displayPage="leaderboard";run.race.t=119;clearAlert(true);processReplayAlerts(data.race,117,119,"race");renderDisplay()');
  assert.match(el('ledCanvas')['aria-label'],/VSC.*VIRTUAL SAFETY CAR/);assert.ok(evaluate('alertExpires-Date.now()')<=3000);
@@ -48,7 +53,7 @@ const evaluate=s=>vm.runInContext(s,context);
  evaluate('displayRotated=Date.now()-4000');intervals[1]();assert.equal(evaluate('displayPage'),'strategy');
  evaluate('displayRotated=Date.now()-9000');intervals[1]();assert.equal(evaluate('displayPage'),'weather');
  evaluate('advanceDisplay(-1);advanceDisplay(-1)');assert.equal(evaluate('displayPage'),'team'); // manual still available
- evaluate('settings.rotationSeconds={...rotationDefaults,leaderboard:0,team:0,strategy:0,weather:0,control:0}');
+ evaluate('settings.rotationSeconds={...rotationDefaults,leaderboard:0,team:0,strategy:0,weather:0,control:0,map:0}');
  assert.equal(evaluate('rotationPages().join(",")'),'leaderboard');intervals[1]();assert.equal(evaluate('displayPage'),'leaderboard');
  evaluate('settings.rotationSeconds=rotationDefaults;settings.displayAuto=false;clearAlert(true);');
 
@@ -107,7 +112,9 @@ const evaluate=s=>vm.runInContext(s,context);
  evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/display-driver-card/);assert.match(el('displayStage').innerHTML,/PIA/);
  evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/Tyre strategy/);assert.match(el('displayStage').innerHTML,/PIT STOPS/);
  evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/display-control-row/);
- evaluate('settings.displayAuto=true;displayRotated=Date.now()-16000');intervals[1]();assert.equal(evaluate('displayPage'),'leaderboard');
+ evaluate('settings.displayAuto=true;displayRotated=Date.now()-16000');intervals[1]();assert.equal(evaluate('displayPage'),'map');
+ await new Promise(r=>setImmediate(r));evaluate('renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/SILVERSTONE.*LAP/);
+ evaluate('displayRotated=Date.now()-16000');intervals[1]();assert.equal(evaluate('displayPage'),'leaderboard');
  evaluate('settings.displayRows="8";renderDisplay()');assert.equal((el('displayStage').innerHTML.match(/display-order-row /g)||[]).length,8);
  evaluate('settings.team="none";displayPage="team";renderDisplay()');assert.equal(evaluate('displayPage'),'leaderboard');
  evaluate('toggleDisplay()');assert.match(el('main').innerHTML,/Running order/);assert.equal(evaluate('run.race.t'),2400);
@@ -187,7 +194,11 @@ const evaluate=s=>vm.runInContext(s,context);
  evaluate('alertExpires=Date.now()-1');intervals[0]();assert.equal(evaluate('displayRotated'),autoPageStart);
  intervals[1]();assert.equal(evaluate('displayPage'),'team');
  evaluate('settings.displayAuto=false;settings.raceAlerts=false;clearAlert();displayPage="weather";renderAuto()');assert.match(el('ledCanvas')['aria-label'],/DEMO.*CONDITIONS.*AIR TEMP/);
- evaluate('settings.raceAlerts=true;settings.displayStyle="classic";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/display-leader-grid|display-team-view/);
+ evaluate('displayPage="map";renderAuto()');await new Promise(r=>setImmediate(r));evaluate('renderAuto()');
+ assert.match(el('ledCanvas')['aria-label'],/DEMO.*INTERLAGOS.*LAP/);
+ assert.equal(evaluate('PitWallCircuit.replay(autoState.demo.d,autoState.frame.elapsed).status'),'READY');
+
+ evaluate('settings.raceAlerts=true;settings.displayStyle="classic";displayPage="leaderboard";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/display-leader-grid|display-team-view/);
  evaluate('stopDemo()');await new Promise(r=>setImmediate(r));
  assert.equal(archiveRequests.length,0);console.log('PASS: v1.3.4 dedicated Display three-panel sidebar, penalties, Follow selection and focus rotation; shared Dashboard state and Auto demo.');console.log('PASS: v1.3.3 dashboard follow control, favourite/team/drivers, duplicate validation, persistence, unavailable drivers, row highlights and Auto demo.');console.log('PASS: v1.3.2 three-panel dashboard order for replay, qualifying, no favourite team and Auto demo.');console.log('PASS: v1.3.1 archive selector and Auto mode work even when archive.json returns 404; embedded catalogue matches source manifest.');
  console.log('PASS: v1.3 30-race archive, 22-driver dashboard, scrolling retained during replay and Auto updates, dynamic titles, selected-race demo, offline Silverstone and São Paulo, fixed five-row Display.');

@@ -1,6 +1,7 @@
 /* Pit Wall v1.2 - private, demand-driven OpenF1 REST adapter.
    No dependency, no client-accessible provider credentials, and no public cache. */
 import {createHash,createHmac,timingSafeEqual} from 'node:crypto';
+import Circuit from '../circuit.js';
 const API='https://api.openf1.org';
 const COOKIE='pitwall_live';
 const MIN=60_000;
@@ -59,7 +60,7 @@ async function apiGet(endpoint,params,c,auth=true,retry=true){
  for(const [k,v] of Object.entries(params))url.searchParams.append(k,String(v));
  const r=await outbound(url,{headers:h});
  if(r.status===401&&auth&&retry){token=null;tokenUntil=0;return apiGet(endpoint,params,c,true,false)}
- if(r.status===404&&['drivers','position','intervals','laps','stints','pit','weather','race_control'].includes(endpoint))return [];
+ if(r.status===404&&['drivers','position','intervals','laps','stints','pit','weather','race_control','location'].includes(endpoint))return [];
  if(!r.ok)throw new FeedError(r.status===401||r.status===403?'OpenF1 has not authorised live data. Check your account subscription.':'OpenF1 '+endpoint+' returned HTTP '+r.status+'.',r.status===401||r.status===403?502:503,60)
  const j=await r.json();if(!Array.isArray(j))throw new FeedError('Unexpected response from OpenF1 '+endpoint+'.');return j;
 }
@@ -178,6 +179,32 @@ async function liveSnapshot(c){
  }
  return fetchSession(candidate,next,c,now,control)
 }
+// Same-session geometry, cached after a verified closed lap. Failures are
+// optional: normal timing never fails just because location is missing.
+const circuitTraces=new Map(),traceRetries=new Map();
+async function liveCircuit(s,laps,c,now){
+ const key=s.id;
+ try{
+  let trace=circuitTraces.get(key);
+  if(!trace&&now>=(traceRetries.get(key)||0)){
+   const candidates=(laps||[]).map(l=>({driver:Number(l.driver_number),lo:clock(l.date_start),duration:l.lap_duration,pit:l.is_pit_out_lap})).filter(l=>num(l.duration)&&l.duration>=45&&l.duration<=220&&!l.pit&&num(l.lo)&&l.lo+l.duration*1000<=now&&l.lo>=clock(s.start)).sort((a,b)=>a.duration-b.duration);
+   if(candidates.length){
+    // Try one reference lap per cooldown, and prefer a different lap if
+    // the fastest trace was invalid. Never request unbounded telemetry.
+    const state=traceRetries.get(key+':attempt')||0,lap=candidates[state%candidates.length];
+    traceRetries.set(key,now+60000);traceRetries.set(key+':attempt',state+1);
+    const hi=lap.lo+lap.duration*1000;
+    const rows=await apiGet('location',{session_key:key,driver_number:lap.driver,'date>':new Date(lap.lo-500).toISOString(),'date<':new Date(hi+500).toISOString()},c,true);
+    trace=Circuit.traceFromRecords(rows,lap.driver,lap.lo,hi);
+    if(trace){circuitTraces.set(key,trace);if(circuitTraces.size>12){const old=circuitTraces.keys().next().value;circuitTraces.delete(old);traceRetries.delete(old);traceRetries.delete(old+':attempt')}}
+   }
+  }
+  if(!trace)return {status:'AWAITING MAP LAP'};
+  const rows=await cached('circuit:'+key+':points',12000,()=>apiGet('location',{session_key:key,'date>':new Date(now-20000).toISOString(),'date<':new Date(now).toISOString()},c,true));
+  const points=Circuit.snapshot(Circuit.indexRecords(rows,0),now,20000);
+  return {trace,points,status:'READY',sampledAt:new Date(now).toISOString()};
+ }catch(e){return {trace:circuitTraces.get(key)||null,points:[],status:'POSITIONS UNAVAILABLE'}}
+}
 async function fetchSession(candidate,next,c,now,control){
  const s=sessionInfo(candidate),key=s.id,kind=classifyKind(s);
  const read=(ep,seconds,params={})=>cached('session:'+key+':'+ep,seconds*1000,()=>apiGet(ep,{session_key:key,...params},c,true));
@@ -196,7 +223,8 @@ async function fetchSession(candidate,next,c,now,control){
  // Flag partial feed explicitly instead of inventing values.
  const missing=optional.filter((_,i)=>aux[i].status==='rejected').map(x=>x[0]);
  const frame=buildFrame(s,sets,Date.now());
- return {...frame,next:sessionInfo(next),missing,pollAfter:frame.state==='ended'?60:15};
+ const circuit=['active','finishing'].includes(frame.state)?await liveCircuit(s,essential[2],c,Date.now()):{status:'AWAITING MAP LAP'};
+ return {...frame,circuit,next:sessionInfo(next),missing,pollAfter:frame.state==='ended'?60:15};
 }
 async function loadFrame(c){
  if(frameCache&&Date.now()-frameAt<12000)return frameCache;

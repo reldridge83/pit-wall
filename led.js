@@ -248,6 +248,49 @@ function strategy(b,m){
   b.text(left,58,'PIT STOPS '+(info.pit??'-'),C.white,1,w,'center');
  });
 }
+// Circuit path and car points are projected from the same real coordinate
+// system; missing car samples are never replaced with imaginary movement.
+function circuitMap(b,m){
+ header(b,m,m.title||'CIRCUIT MAP');
+ const circuit=m.circuit||{},box={x:3,y:10,w:122,h:44};
+ const fit=root.PitWallCircuit?.projection(circuit.trace,box);
+ if(!fit){
+  b.big(0,20,'CIRCUIT MAP',C.white,128,2);
+  b.text(0,39,circuit.status||'MAP UNAVAILABLE',C.muted,1,128,'center');
+  b.text(0,58,m.readout||'SESSION',C.muted,1,128,'center');return;
+ }
+ const line=(a,z,c)=>{
+  let [x,y]=a,[tx,ty]=z,dx=Math.abs(tx-x),dy=-Math.abs(ty-y),sx=x<tx?1:-1,sy=y<ty?1:-1,err=dx+dy;
+  while(true){b.dot(x,y,c);if(x===tx&&y===ty)break;const e=2*err;if(e>=dy){err+=dy;x+=sx}if(e<=dx){err+=dx;y+=sy}}
+ };
+ for(let i=1;i<fit.path.length;i++)line(fit.path[i-1],fit.path[i],[91,105,118]);
+ line(fit.path.at(-1),fit.path[0],[91,105,118]);
+ // Draw ordinary cars first, then highlight followed drivers. Never offset
+ // a marker to avoid overlap; coincident coordinates are genuinely coincident.
+ const drivers=new Map((m.rows||[]).map(x=>[Number(x.n),x]));
+ const markers=(m.stale?[]:circuit.points||[]).map(([n,x,y])=>({d:drivers.get(Number(n)),xy:fit.project([x,y])})).filter(p=>p.d&&p.xy[0]>=2&&p.xy[0]<126&&p.xy[1]>=9&&p.xy[1]<55);
+ const follow=(m.follow||[]).filter(x=>!x.unavailable).slice(0,2);
+ const symbol=(x,y,c,i)=>{
+  if(i===0)b.rect(x-1,y-1,3,3,C.white);
+  else{b.dot(x-1,y,C.white);b.dot(x+1,y,C.white);b.dot(x,y-1,C.white);b.dot(x,y+1,C.white)}
+  b.dot(x,y,c);
+ };
+ markers.sort((a,z)=>Number(!!a.d.followed)-Number(!!z.d.followed));
+ for(const {d,xy:[x,y]} of markers){
+  const c=colour(d.color);
+  if(d.followed)symbol(x,y,c,follow.findIndex(f=>f.n===d.n));
+  else{b.rect(x,y,2,2,c)}
+ }
+ b.rect(0,55,128,1,C.line);
+ b.text(1,58,m.readout||'SESSION',C.white,1,49);
+ if(!markers.length){b.text(51,58,m.stale?'STALE DATA':circuit.status==='READY'?'NO LOCATIONS':circuit.status||'NO LOCATIONS',C.muted,1,77,'right');return}
+ // Distinct matching square/cross keys identify the two followed cars.
+ follow.forEach((x,i)=>{
+  const left=51+i*39,c=colour(x.color);
+  symbol(left+1,60,c,i);b.text(left+4,58,x.code+' '+(markers.some(p=>p.d.n===x.n)?pos(x):'-'),c,1,34,'center');
+ });
+ if(!follow.length)b.text(51,58,markers.length+' CARS',C.muted,1,76,'right');
+}
 function weather(b,m){
  header(b,m,'CONDITIONS');
  b.text(0,12,'AIR TEMP',C.blue,1,63,'center');b.text(64,12,'TRACK TEMP',C.orange,1,64,'center');b.rect(63,10,1,32,C.line);
@@ -293,7 +336,7 @@ function frame(m){
  const b=make();
  if(m.alert&&!m.stale&&m.alerts&&(!m.alert.expectedFlag||m.alert.expectedFlag===m.flag))alert(b,m,m.alert);
  else if(m.page==='leaderboard'&&m.waiting){header(b,m,m.title,true);b.big(0,23,'AWAITING',C.white,128,2);b.big(0,38,'TIMING',C.muted,128,2)}
- else ({leaderboard:renderBoard,team:follow,strategy,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
+ else ({leaderboard:renderBoard,team:follow,strategy,map:circuitMap,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
  return b;
 }
 function draw(canvas,buffer){

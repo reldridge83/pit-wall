@@ -50,5 +50,15 @@ async function load(meta,{signal,progress}={}){
  const raw={};let completed=0,index=0,failed=false;async function worker(){while(index<endpoints.length&&!failed){abort(signal);const e=endpoints[index++];try{raw[e]=await request(meta,e,signal,progress);progress?.('Downloading '+(++completed)+' / '+endpoints.length+' timing datasets…')}catch(err){failed=true;throw err}}}
  await Promise.all([worker(),worker()]);abort(signal);progress?.('Preparing race replay…');const d=normalize(meta,raw);await stored(id,d);abort(signal);return keep(id,d);
 }
-const api={normalize,load,endpoints};root.PitWallArchive=api;if(typeof module!=='undefined')module.exports=api;
+// Location requests share the historical download budget, not a second
+// independent rate limiter. Keep explicit bounded date windows.
+async function location(id,params,signal){
+ if(!Number.isInteger(id)||!params?.['date>']||!params?.['date<'])throw Error('Invalid location window');
+ await permit(signal);const u=new URL('https://api.openf1.org/v1/location');
+ u.searchParams.set('session_key',String(id));for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
+ const r=await root.fetch(u.toString(),{signal,credentials:'omit'});
+ if(!r.ok)throw Error('OpenF1 location unavailable ('+r.status+').');
+ const j=await r.json();if(!Array.isArray(j))throw Error('Invalid location data');return j;
+}
+const api={normalize,load,endpoints,location};root.PitWallArchive=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

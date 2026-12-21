@@ -13,7 +13,7 @@
  <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.5.0 · Independent timing</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.6.0 · Independent timing</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
@@ -36,6 +36,7 @@
    <label>Tyre strategy<select id="rotation-strategy"></select></label>
    <label>Track conditions (LED)<select id="rotation-weather"></select></label>
    <label>Race control<select id="rotation-control"></select></label>
+   <label>Circuit map<select id="rotation-map"></select></label>
    <h4>Between races</h4>
    <label>Countdown<select id="rotation-countdown"></select></label>
    <label>Driver standings<select id="rotation-drivers"></select></label>
@@ -88,6 +89,7 @@
 <div id="raceAlert" class="race-alert" role="status" aria-live="polite" hidden></div>
 <div id="dim"></div>
 <script src="archive.js"></script>
+<script src="circuit.js"></script>
 <script src="led.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>
