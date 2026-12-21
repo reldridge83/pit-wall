@@ -16,7 +16,7 @@ const evaluate=s=>vm.runInContext(s,context);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/MCLAREN/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*AIR TEMP.*TRACK TEMP/);
  evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/RACE CONTROL/);
- // Status transition is a one-shot wall-clock alert; current flag remains on every page.
+ // Status transition is a one-shot wall-clock alert; current flag remains on the leaderboard.
  evaluate('displayPage="leaderboard";run.race.t=119;clearAlert(true);processReplayAlerts(data.race,117,119,"race");renderDisplay()');
  assert.match(el('ledCanvas')['aria-label'],/VSC.*VIRTUAL SAFETY CAR/);assert.ok(evaluate('alertExpires-Date.now()')<=3000);
  evaluate('alertExpires=Date.now()-1');intervals[0]();
@@ -26,7 +26,7 @@ const evaluate=s=>vm.runInContext(s,context);
  await evaluate('changeMode("qual")');evaluate('run.qual.t=700;renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/RED.*Q1/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
  evaluate('processReplayAlerts(data.qual,670,700,"qual");renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/RED FLAG.*SESSION SUSPENDED/);
  evaluate('alertExpires=Date.now()-1');intervals[0]();assert.match(el('ledCanvas')['aria-label'],/RED.*Q1/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
- evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/RED.*P/);
+ evaluate('advanceDisplay(1)');assert.match(el('ledCanvas')['aria-label'],/P/);assert.ok(!el('ledCanvas')['aria-label'].split(' · ').includes('RED'));
  await evaluate('changeMode("race")');
  evaluate('defaults.displayStyle="classic";settings.displayStyle="classic";toggleDisplay();run.race.t=0;settings.displayAuto=true;renderReplay()');
 
@@ -147,7 +147,7 @@ const evaluate=s=>vm.runInContext(s,context);
  el('followPicker').onclick();el('followMode').value='favourite';el('followMode').onchange();el('followApply').onclick();
 
  // Same auto replay frame can switch to the Pi preview while retaining follow state.
- evaluate('settings.displayStyle="led";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/DEMO.*RED/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
+ evaluate('settings.displayStyle="led";displayPage="leaderboard";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/DEMO.*RED/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/SESSION SUSPENDED/);
  evaluate('settings.raceAlerts=false;clearAlert();displayPage="weather";renderAuto()');assert.match(el('ledCanvas')['aria-label'],/DEMO.*CONDITIONS.*AIR TEMP/);
  evaluate('settings.raceAlerts=true;settings.displayStyle="classic";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/display-leader-grid|display-team-view/);
  evaluate('stopDemo()');await new Promise(r=>setImmediate(r));

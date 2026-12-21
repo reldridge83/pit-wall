@@ -30,25 +30,23 @@ function make(){
 /* A filled flag box, not just coloured lettering. Also distinguish lost data. */
 const flagLabel={GREEN:'GREEN',RED:'RED',YELLOW:'YELLOW',SC:'SC',VSC:'VSC',CHEQUERED:'FINISH',UNKNOWN:'WAIT'};
 const flagColour=f=>f==='RED'?C.red:['SC','VSC','YELLOW'].includes(f)?C.yellow:f==='GREEN'?C.green:f==='CHEQUERED'?C.white:C.muted;
-// 5×7 lettering uses the whole badge height, visibly larger than header text.
-const flagGlyphs={A:[14,17,17,31,17,17,17],C:[14,17,16,16,16,17,14],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],G:[14,17,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[31,4,4,4,4,4,31],L:[16,16,16,16,16,16,31],N:[17,25,25,21,19,19,17],O:[14,17,17,17,17,17,14],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],V:[17,17,17,17,17,10,4],W:[17,17,17,21,21,27,17],Y:[17,17,10,4,4,4,4]};
+// Compact 25×7 flag box: the same 3×5 lettering and height as the header.
+// The divider at y=7 and the following panel underneath remain untouched.
 function statusBox(b,m){
  if(!m.flag&&!m.stale&&!m.waiting)return;
  const tag=m.stale?'STALE':flagLabel[m.flag]||'WAIT',c=m.stale?C.muted:flagColour(m.flag);
- b.rect(91,0,37,9,c);
- const x=91+Math.floor((37-(tag.length*6-1))/2);
- for(let k=0;k<tag.length;k++){const g=flagGlyphs[tag[k]];if(!g)continue;for(let j=0;j<7;j++)for(let i=0;i<5;i++)if(g[j]&(16>>i))b.dot(x+k*6+i,j+1,[0,0,0])}
- b.entries.push(tag);
+ b.rect(103,0,25,7,c);
+ b.text(104,1,tag,[0,0,0],1,23,'center');
 }
 const pos=x=>x.position&&x.position<99?'P'+x.position:'-';
 const val=x=>x.value??'-';
 const temp=x=>typeof x==='number'&&Number.isFinite(x)?Math.round(x)+'°C':'--';
 const conditions=w=>w?.[3]==null?'RAIN UNKNOWN':w[3]?'RAIN':'NO RAIN';
-function header(b,m,title){
- const tag=m.stale?'STALE':m.source||'REPLAY',hasFlag=m.flag||m.stale||m.waiting;
+function header(b,m,title,showFlag=false){
+ const tag=m.stale?'STALE':m.source||'REPLAY',hasFlag=showFlag&&(m.flag||m.stale||m.waiting);
  b.text(1,1,tag,m.stale?C.yellow:C.muted,1,31);
- b.text(34,1,title||m.title||'PIT WALL',C.white,1,hasFlag?56:93);
- b.rect(0,7,W,1,C.line);statusBox(b,m);
+ b.text(34,1,title||m.title||'PIT WALL',C.white,1,hasFlag?68:93);
+ b.rect(0,7,W,1,C.line);if(hasFlag)statusBox(b,m);
 }
 /* Race-control filtering and pagination. All details come from the source
    message; only recognised boilerplate is shortened in the compact headline. */
@@ -135,7 +133,7 @@ function renderBoard(b,m){
   b.text(69,1,'TRACK',C.muted,1,21);statusBox(b,m);
   b.rect(66,5,1,59,C.line);
  }else{
-  header(b,m,m.title);b.rect(66,8,1,56,C.line);
+  header(b,m,m.title,true);b.rect(66,8,1,56,C.line);
   if(m.readout)b.text(1,9,m.readout,C.muted,1,64);
  }
  const rowTop=16,dy=Math.floor((64-rowTop)/limit);
@@ -200,7 +198,7 @@ function standings(b,m){
 }
 function alert(b,m,a){
  const c=a.style==='red'?C.red:a.style==='green'?C.green:['yellow','sc'].includes(a.style)?C.yellow:a.style==='position'?C.orange:C.white;
- b.rect(0,0,128,2,c);b.rect(0,62,128,2,c);b.text(1,4,m.source||'REPLAY',C.muted,1,89,'center');statusBox(b,m);
+ b.rect(0,0,128,2,c);b.rect(0,62,128,2,c);b.text(1,4,m.source||'REPLAY',C.muted,1,126,'center');
  const title=a.title==='VIRTUAL SC'?'VSC':a.title;
  b.big(2,17,title,c,124,3);
  const detail=a.style==='red'?'SESSION SUSPENDED':a.title==='VIRTUAL SC'?'VIRTUAL SAFETY CAR':a.style==='chequered'&&m.flag==='CHEQUERED'&&!m.qual&&m.rows?.[0]?.position===1?'P1 '+m.rows[0].code:a.detail||'';
@@ -210,7 +208,7 @@ function alert(b,m,a){
 function frame(m){
  const b=make();
  if(m.alert&&!m.stale&&m.alerts&&(!m.alert.expectedFlag||m.alert.expectedFlag===m.flag))alert(b,m,m.alert);
- else if(m.page==='leaderboard'&&m.waiting){header(b,m,m.title);b.big(0,23,'AWAITING',C.white,128,2);b.big(0,38,'TIMING',C.muted,128,2)}
+ else if(m.page==='leaderboard'&&m.waiting){header(b,m,m.title,true);b.big(0,23,'AWAITING',C.white,128,2);b.big(0,38,'TIMING',C.muted,128,2)}
  else ({leaderboard:renderBoard,team:follow,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
  return b;
 }
