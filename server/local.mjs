@@ -18,7 +18,7 @@ if(key.length<24||key.length>256)throw Error('Pairing key must be 24–256 chara
 const remote=createRemoteHandler({key,store:fileStore(join(home,'remote-state.json')),local:true});
 const ports=Number(process.env.PORT||8765);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png'};
-const allowed=new Set(['index.html','remote.html','styles.css','remote.css','remote-ui.js','remote-shared.js','app.js','archive.js','circuit.js','led.js','sw.js','manifest.webmanifest','remote.webmanifest']);
+const allowed=new Set(['index.html','remote.html','styles.css','remote.css','remote-ui.js','remote-shared.js','app.js','archive.js','season.js','circuit.js','led.js','sw.js','manifest.webmanifest','remote.webmanifest']);
 const server=http.createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://'+(req.headers.host||'localhost:'+ports));

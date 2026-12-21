@@ -13,7 +13,7 @@
  <div class="top-right"><span class="offline-pill" id="sourceBadge">HISTORICAL REPLAY</span><button id="display" class="display-toggle" type="button" aria-pressed="false" title="Switch to dedicated display mode">Display</button><button id="fullscreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button><button id="settings" class="icon-button" title="Settings" aria-label="Settings">⚙</button></div>
 </header>
 <main id="main" aria-live="off"><div class="load-state">Loading race data…</div></main>
-<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.7.1 · Independent timing</span></footer>
+<footer id="footer" class="footer"><span>Independent fan project · Data: <a href="https://openf1.org/" target="_blank" rel="noopener noreferrer">OpenF1</a></span><span>v1.8.0 · Independent timing</span></footer>
 </div>
 <dialog id="settingsDialog">
 <form method="dialog" class="settings-form">
@@ -39,9 +39,13 @@
    <label>Circuit map<select id="rotation-map"></select></label>
    <h4>Between races</h4>
    <label>Countdown<select id="rotation-countdown"></select></label>
+   <label>Weekend schedule<select id="rotation-weekend"></select></label>
    <label>Driver standings<select id="rotation-drivers"></select></label>
    <label>Constructor standings<select id="rotation-teams"></select></label>
+   <label>Favourite team &amp; drivers<select id="rotation-favourites"></select></label>
+   <label>Latest podium<select id="rotation-podium"></select></label>
    <label>Latest race results<select id="rotation-results"></select></label>
+   <label>Clock &amp; date<select id="rotation-clock"></select></label>
    <small>Off skips a screen in automatic rotation; you can still select it manually. If all screens are off, the primary screen stays visible. Long race-control messages may need extra time.</small>
   </div>
   <label class="check-label"><input type="checkbox" id="raceAlerts"> Show brief race flag alerts (position alerts in detailed view)</label>
@@ -99,6 +103,7 @@
 <div id="raceAlert" class="race-alert" role="status" aria-live="polite" hidden></div>
 <div id="dim"></div>
 <script src="archive.js"></script>
+<script src="season.js"></script>
 <script src="circuit.js"></script>
 <script src="led.js"></script>
 <script src="remote-shared.js"></script>

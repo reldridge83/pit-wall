@@ -6,7 +6,7 @@ const time=s=>{s=Math.max(0,Math.floor(s));return [Math.floor(s/3600),Math.floor
 const lapTime=s=>finite(s)?Math.floor(s/60)+':'+(s%60).toFixed(3).padStart(6,'0'):'—';
 const gap=v=>typeof v==='string'?v:finite(v)?(v===0?'0.000':'+'+Math.abs(v).toFixed(3)):'—';
 const actualDate=x=>new Intl.DateTimeFormat('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Europe/London'}).format(new Date(x));
-const rotationDefaults=Object.freeze({leaderboard:20,team:10,strategy:8,weather:5,control:10,map:15,countdown:15,drivers:15,teams:15,results:15});
+const rotationDefaults=Object.freeze({leaderboard:20,team:10,strategy:8,weather:5,control:10,map:15,countdown:15,weekend:20,drivers:15,teams:15,favourites:15,podium:10,results:15,clock:15});
 const rotationOptions=[0,5,8,10,15,20,30,45,60];
 const defaults={rows:'10',team:'McLaren',brightness:100,delay:0,keepAwake:false,autoScroll:false,display:false,displayStyle:'led',displayRows:'5',displayAuto:true,rotationSeconds:rotationDefaults,raceAlerts:true,timingAlerts:true,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,nightSleep:false,lastMode:'race',raceId:9947,followMode:'favourite',followTeam:'',followDrivers:[]};
 let settings={...defaults};try{settings={...settings,...JSON.parse(localStorage.getItem('pitwall-v1-settings')||'{}')}}catch{}
@@ -39,7 +39,20 @@ function bindArchivePicker(id,onchange){const el=$(id);if(el){el.value=String(se
 function abortRaceLoad(){raceLoadController?.abort();raceLoadController=null}
 async function getData(kind,options={}){
  if(kind==='race'){const m=selectedRace();if(data.race?.sessionKey===m.id)return data.race;if(data.race){run.race={t:0,playing:false,speed:run.race.speed};delete data.race;}const d=await PitWallArchive.load(m,options);if(!options.signal?.aborted&&selectedRace().id===m.id)data.race=d;return d}
- if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');return data[kind]=await r.json()}
+ if(data[kind])return data[kind];let r=await fetch('data/'+kind+'.json');if(!r.ok)throw Error('Data file unavailable ('+r.status+')');const loaded=await r.json();return data[kind]=kind==='season'?restoreSeason(loaded):loaded}
+const seasonCacheKey='pitwall-season-v18';let nextSeasonCheck=0,seasonChecking=false,lastWeekendRefresh=0;
+function restoreSeason(bundled){
+ try{const cached=JSON.parse(localStorage.getItem(seasonCacheKey)||'null');if(cached&&Array.isArray(cached.calendar)&&cached.calendar.length&&cached.drivers?.length&&cached.teams?.length&&cached.lastResults?.length&&cached.standingsDate>=bundled.standingsDate&&Date.parse(cached.calendarChecked||cached.asOf)>=Date.parse(bundled.calendarChecked||bundled.asOf))return cached}catch{}
+ return bundled;
+}
+async function refreshSeasonIfDue(){
+ if(!data.season||!['season','auto'].includes(mode)||mode==='auto'&&(autoHasSession()||autoState.demo||autoState.demoLoading)||navigator.onLine!==true||seasonChecking||Date.now()<nextSeasonCheck)return;
+ seasonChecking=true;nextSeasonCheck=Date.now()+6*3600000;
+ try{
+  const previous=data.season,updated=await PitWallSeason.refresh(previous,(e,p)=>PitWallArchive.publicRows(e,p,typeof AbortSignal!=='undefined'&&AbortSignal.timeout?AbortSignal.timeout(20000):undefined));
+  if(updated!==previous){data.season=updated;try{localStorage.setItem(seasonCacheKey,JSON.stringify(updated))}catch{};if(mode==='season')renderSeason();else if(mode==='auto'&&!autoHasSession())renderAuto()}
+ }catch{}finally{seasonChecking=false}
+}
 function loadCatalog(){if(!raceCatalog().some(x=>x.id===Number(settings.raceId))){settings.raceId=9947;persistSettings()}}
 
 function persistSettings(){try{localStorage.setItem('pitwall-v1-settings',JSON.stringify(settings))}catch{};recordRemoteChanges()}
@@ -113,7 +126,7 @@ function followingEntries(rows){
 }
 function followButton(){return '<button type="button" id="followPicker" class="follow-button" aria-label="Choose drivers or team to follow" aria-haspopup="dialog">Follow ▾</button>'}
 
-function followRoster(){return (mode==='auto'?autoState.frame?.rows:data[mode]?.drivers)||[]}
+function followRoster(){return (mode==='auto'?(autoState.frame?.rows?.length?autoState.frame.rows:data.season?.drivers):data[mode]?.drivers)||[]}
 function optionList(items,selected,emptyLabel){
  const options=items.slice();
  if(selected&&!options.some(x=>x.value===selected))options.unshift({value:selected,label:selected+' (not in this session)'});
@@ -201,7 +214,7 @@ function renderReplay(){
  $('play').textContent=r.playing?'Ⅱ Pause':r.t>=d.duration+settings.delay?'↺ Replay':'▶ Play';$('seek').max=d.duration+settings.delay;$('seek').value=Math.floor(r.t);$('elapsed').textContent=time(t);$('total').textContent=time(d.duration);
 }
 function seasonLayout(){
- $('main').innerHTML='<section class="session"><div><p class="eyebrow">SEASON OVERVIEW</p><h1>Between races</h1><div class="subline">Calendar and championship standings · OpenF1 snapshot</div></div><div class="session-status"><span class="flag">OFF-SEASON</span></div></section><div class="season-layout"><section><div id="countdownPanel" class="panel countdown-panel"></div><div class="panel"><div class="panel-heading"><h2>Upcoming Grands Prix</h2><span class="helper">UK LOCAL TIME</span></div><div id="calendar"></div></div></section><section class="panel"><div class="panel-heading"><div><h2 id="seasonTitle">Championship</h2><div class="subline" id="seasonDate"></div></div></div><div class="panel-heading season-nav"><button data-page="drivers">Drivers</button><button data-page="teams">Constructors</button><button data-page="results">Last race</button></div><div id="seasonTable"></div></section></div><div class="season-note">Schedule and results are a snapshot retrieved 20 December 2026; future sessions can change. Historical classification and replay are separate. No current live session is connected.</div>';
+ $('main').innerHTML='<section class="session"><div><p class="eyebrow">SEASON OVERVIEW</p><h1>Between races</h1><div class="subline">Race weekends, championship and latest results · OpenF1 historical data</div></div><div class="session-status"><span class="flag">BETWEEN RACES</span></div></section><div class="season-layout"><section><div id="countdownPanel" class="panel countdown-panel"></div><div class="panel"><div class="panel-heading"><h2>Upcoming Grands Prix</h2><span class="helper">UK LOCAL TIME</span></div><div id="calendar"></div></div><div class="panel season-extra" id="seasonWeekend"></div></section><section class="panel"><div class="panel-heading"><div><h2 id="seasonTitle">Championship</h2><div class="subline" id="seasonDate"></div></div></div><div class="panel-heading season-nav"><button data-page="drivers">Drivers</button><button data-page="teams">Constructors</button><button data-page="results">Last race</button><button data-page="favourites">Following</button><button data-page="podium">Podium</button></div><div id="seasonTable"></div></section></div><div class="season-note" id="seasonNote"></div>';
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{seasonPage=b.dataset.page;seasonRotated=Date.now();renderSeason()})
 }
 function renderCountdown(){
@@ -209,7 +222,7 @@ function renderCountdown(){
  if(mode!=='season'||!data.season||!$('countdownPanel'))return;
  const now=Date.now();const future=data.season.calendar.filter(x=>new Date(x.date).getTime()>now);
  const next=future[0];
- if(!next){$('countdownPanel').innerHTML='<p class="eyebrow">NEXT GRAND PRIX</p><h2>Calendar update required</h2><p class="muted">No future races in this saved snapshot.</p>';return}
+ if(!next){$('calendar').innerHTML='';$('countdownPanel').innerHTML='<p class="eyebrow">NEXT GRAND PRIX</p><h2>Calendar update required</h2><p class="muted">No future races in this saved snapshot.</p>';return}
  const s=Math.max(0,Math.floor((new Date(next.date).getTime()-now)/1000));
  const units=[[Math.floor(s/86400),'Days'],[Math.floor(s/3600)%24,'Hours'],[Math.floor(s/60)%60,'Minutes'],[s%60,'Seconds']];
  $('countdownPanel').innerHTML='<p class="eyebrow">NEXT GRAND PRIX · '+next.year+'</p><h2>'+esc(next.country)+'</h2><div class="subline">'+esc(next.circuit)+' · '+esc(actualDate(next.date))+' UK</div><div class="countdown">'+units.map(([n,u])=>'<div><div class="num">'+String(n).padStart(2,'0')+'</div><div class="unit">'+u+'</div></div>').join('')+'</div><span class="pill">RACE START COUNTDOWN</span>';
@@ -220,14 +233,17 @@ function renderSeason(){
  if(settings.display){renderDisplay();return}
  if(mode!=='season'||!data.season||!$('seasonTable'))return;
  const d=data.season;renderCountdown();$('seasonDate').textContent='As of '+d.standingsDate+' · '+d.standingsEvent;
+ $('seasonWeekend').innerHTML=seasonScreen(d,'weekend');
+ $('seasonNote').textContent='Calendar checked '+String(d.calendarChecked||d.asOf).slice(0,10)+' · Results as of '+d.standingsDate+' · Scheduled times can change. No live session connected.';
+ if(['favourites','podium'].includes(seasonPage)){$('seasonTitle').textContent=displayLabels[seasonPage];$('seasonTable').innerHTML=seasonScreen(d,seasonPage);bindFollowPicker();document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===seasonPage));return}
  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===seasonPage));
- const arr=(seasonPage==='teams'?d.teams:seasonPage==='results'?d.lastResults:d.drivers).slice().sort((a,b)=>a.pos-b.pos).slice(0,Number(settings.rows));
+ const arr=(seasonPage==='teams'?d.teams:seasonPage==='results'?d.lastResults:d.drivers).slice().sort((a,b)=>(a.pos??Infinity)-(b.pos??Infinity)).slice(0,Number(settings.rows));
  let final=seasonPage==='results',teams=seasonPage==='teams';
  $('seasonTitle').textContent=teams?'Constructors’ championship':final?'Latest completed race':'Drivers’ championship';
  $('seasonTable').innerHTML='<table class="leaderboard"><thead><tr><th>POS</th><th>'+(teams?'TEAM':'DRIVER')+'</th><th>'+(final?'RESULT':'POINTS')+'</th></tr></thead><tbody>'+arr.map(x=>'<tr class="'+(isFav(x)||teams&&settings.team===x.name?'fav':'')+'"><td class="pos">'+x.pos+'</td><td>'+(teams?'<strong>'+esc(x.name)+'</strong>':driverCell(x))+'</td><td>'+(final?esc(x.dsq?'DSQ':x.dns?'DNS':x.dnf?'DNF':x.pos===1?'WINNER':gap(x.gap)):esc(x.points))+'</td></tr>').join('')+'</tbody></table>';
 }
 /* Dedicated display: views rotate within the currently selected context. */
-const displayLabels={weather:'Track conditions',leaderboard:'Leaderboard',team:'Following',strategy:'Tyre strategy',control:'Race control',map:'Circuit map',countdown:'Next Grand Prix',drivers:'Drivers’ standings',teams:'Constructors’ standings',results:'Latest race'};
+const displayLabels={weather:'Track conditions',leaderboard:'Leaderboard',team:'Following',strategy:'Tyre strategy',control:'Race control',map:'Circuit map',countdown:'Next Grand Prix',weekend:'Weekend schedule',drivers:'Drivers’ standings',teams:'Constructors’ standings',favourites:'Favourite team & drivers',podium:'Last race podium',results:'Latest race',clock:'Clock & date'};
 function replayTime(d,r){return Math.max(0,Math.min(d.duration,r.t-Number(settings.delay||0)))}
 const isLED=()=>settings.display&&settings.displayStyle!=='classic';
 /* The archive track status is whole-track only. Sector flags remain active
@@ -274,11 +290,12 @@ function displayRotationDue(){
  return Date.now()-displayRotated>=Math.max(dwell,isLED()&&displayPage==='control'?(ledControlClock.minDwell||0):0);
 }
 
+const seasonPages=['countdown','weekend','drivers','teams','favourites','podium','results','clock'];
 function displayPages(){
  const race=mode==='auto'?autoState.frame?.kind==='race':mode==='race';
  const timing=['leaderboard',...(hasFollowFocus()?['team',...(race?['strategy']:[])]:[]),...(isLED()?['weather']:[]),'control','map'];
- if(mode==='auto')return autoState.frame?.state==='waiting'?['leaderboard']:autoHasSession()?timing:['countdown','drivers','teams','results'];
- if(mode==='season')return ['countdown','drivers','teams','results'];
+ if(mode==='auto')return autoState.frame?.state==='waiting'?['leaderboard']:autoHasSession()?timing:seasonPages;
+ if(mode==='season')return seasonPages;
  return timing;
 }
 function ledRow(x,qual){
@@ -288,8 +305,9 @@ function ledTiming({rows=[],qual=false,flag,final=false,fastest,weather,events=[
  return {page:displayPage,rows:rows.map(x=>ledRow(x,qual)),follow:followingEntries(rows).map(x=>ledRow(x,qual)),followTitle:hasFollowFocus()?followingTitle():'FASTEST LAP',qual,flag:stale?null:final?'CHEQUERED':flag,fastest:fastest?{code:fastest.code,value:lapTime(fastest.best)}:null,weather,events,title,readout,source,stale,waiting,circuit,alert:ledAlertActive()?ledAlert:null,alerts:!!ledAlert&&alertEnabled(ledAlert),limit:Number(settings.displayRows),...ledControlState(events,qual,source)};
 }
 function ledSeason(d,c,source='SAVED'){
- const teams=displayPage==='teams',final=displayPage==='results',rows=(teams?d.teams:final?d.lastResults:d.drivers)||[];
- return {page:displayPage,source,next:c?.next,limit:Number(settings.displayRows),rows:rows.slice().sort((a,b)=>a.pos-b.pos).map(x=>({position:x.pos,code:teams?x.name:x.code,color:x.color,followed:teams?settings.team===x.name:isFav(x),value:final?(x.dsq?'DSQ':x.dns?'DNS':x.dnf?'DNF':x.pos===1?'WINNER':gap(x.gap)):x.points}))};
+ const teams=displayPage==='teams',final=displayPage==='results',rows=(teams?d.teams:final||displayPage==='podium'?d.lastResults:d.drivers)||[];
+ const year=String(d.standingsDate).slice(0,4),event=d.standingsEvent.replace(/^\d{4} /,'').replace(/ Grand Prix$/,'');
+ return {page:displayPage,source,next:c?.next,weekend:PitWallSeason.weekend(d),clock:PitWallSeason.clock(Date.now()),focus:PitWallSeason.focus(d,settings),year,event,limit:Number(settings.displayRows),rows:rows.slice().sort((a,b)=>(a.pos??Infinity)-(b.pos??Infinity)).map(x=>({position:x.pos,code:teams?x.name:x.code,color:x.color,followed:teams?settings.team===x.name:isFav(x),value:final?(x.dsq?'DSQ':x.dns?'DNS':x.dnf?'DNF':x.pos===1?'WINNER':gap(x.gap)):x.points}))};
 }
 function paintLED(stageId,m){
  const stage=$(stageId),b=PitWallLED.frame(m);stage.classList.toggle("circuit-stage",m.page==="map");
@@ -327,11 +345,11 @@ function advanceDisplay(dir=1,automatic=false){
 function displayLayout(){
  const season=mode==='season',qual=mode==='qual';
  const playback=season?'':'<div class="display-playback"><button id="play" class="primary">▶ Play</button><button id="restart" class="display-small" aria-label="Restart replay" title="Restart replay">↺</button><select id="speed" aria-label="Replay speed">'+speedList.map(s=>'<option value="'+s+'">'+s+'×</option>').join('')+'</select><div class="display-timeline"><input id="seek" type="range" min="0" value="0" step="1" aria-label="Replay timeline"><div class="replay-time"><strong id="elapsed">00:00:00</strong> / <span id="total">00:00:00</span></div></div></div>';
- $('main').innerHTML='<section class="display-shell" aria-label="Dedicated display"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="displayMeta">'+(season?'SAVED SEASON DATA':'RECORDED TIMING')+'</div><h1 id="displayTitle">'+(season?'Season overview':esc(replayMeta(data[mode]).title))+'</h1></div><div class="display-header-right"><div class="display-readout"><span id="displayReadoutLabel">'+(season?'SEASON':qual?'PHASE':'LAP')+'</span><strong id="displayReadout">—</strong></div><span class="flag display-flag" id="displayFlag">'+(season?'SAVED DATA':'WAITING')+'</span></div></div><div class="display-progress"><span id="displayProgress"></span></div><div id="displayStage" class="display-stage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" title="Previous display" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" title="Next display" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true" title="Toggle automatic rotation">Auto</button>'+(isLED()&&!season?followButton():'')+'</div>'+playback+'</div></section>';
+ $('main').innerHTML='<section class="display-shell" aria-label="Dedicated display"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="displayMeta">'+(season?'SAVED SEASON DATA':'RECORDED TIMING')+'</div><h1 id="displayTitle">'+(season?'Season overview':esc(replayMeta(data[mode]).title))+'</h1></div><div class="display-header-right"><div class="display-readout"><span id="displayReadoutLabel">'+(season?'SEASON':qual?'PHASE':'LAP')+'</span><strong id="displayReadout">—</strong></div><span class="flag display-flag" id="displayFlag">'+(season?'SAVED DATA':'WAITING')+'</span></div></div><div class="display-progress"><span id="displayProgress"></span></div><div id="displayStage" class="display-stage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" title="Previous display" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" title="Next display" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true" title="Toggle automatic rotation">Auto</button>'+(isLED()||season?followButton():'')+'</div>'+playback+'</div></section>';
  $('displayPrev').onclick=()=>advanceDisplay(-1);$('displayNext').onclick=()=>advanceDisplay(1);
  $('displayRotate').onclick=()=>{settings.displayAuto=!settings.displayAuto;displayRotated=Date.now();persistSettings();renderDisplay()};
  if(!season)bindReplayControls();
- if(isLED()&&!season)bindFollowPicker();
+ if(isLED()||season)bindFollowPicker();
 }
 function displayPos(x){return x.position&&x.position<99?x.position:'—'}
 function compactFollowLine(x,qual){
@@ -382,8 +400,28 @@ function displayControl(d,t,source='RECORDED MESSAGES'){
 }
 function displaySeasonBoard(d,page){
  const teams=page==='teams',final=page==='results',limit=[5,8,10].includes(Number(settings.displayRows))?Number(settings.displayRows):5;
- const rows=(teams?d.teams:final?d.lastResults:d.drivers).slice().sort((a,b)=>a.pos-b.pos).slice(0,limit);
- return '<div class="display-season-order '+(limit>5?'dense':'')+'" style="--rows:'+limit+'"><div class="display-season-head"><span>POS</span><span>'+(teams?'TEAM':'DRIVER')+'</span><span>'+(final?'RESULT':'POINTS')+'</span></div>'+rows.map(x=>'<div class="display-season-row '+((teams?settings.team===x.name:isFav(x))?'display-fav':'')+'"><span class="display-position">'+esc(x.pos)+'</span><span class="display-driver" style="--team:'+teamColor(x.color)+'"><i></i>'+esc(teams?x.name:x.code)+'</span><span class="display-value">'+esc(final?(x.dsq?'DSQ':x.dns?'DNS':x.dnf?'DNF':x.pos===1?'WINNER':gap(x.gap)):x.points)+'</span></div>').join('')+'</div>';
+ const rows=(teams?d.teams:final?d.lastResults:d.drivers).slice().sort((a,b)=>(a.pos??Infinity)-(b.pos??Infinity)).slice(0,limit);
+ return '<div class="display-season-order '+(limit>5?'dense':'')+'" style="--rows:'+limit+'"><div class="display-season-head"><span>POS</span><span>'+(teams?'TEAM':'DRIVER')+'</span><span>'+(final?'RESULT':'POINTS')+'</span></div>'+rows.map(x=>'<div class="display-season-row '+((teams?settings.team===x.name:isFav(x))?'display-fav':'')+'"><span class="display-position">'+esc(x.pos??'—')+'</span><span class="display-driver" style="--team:'+teamColor(x.color)+'"><i></i>'+esc(teams?x.name:x.code)+'</span><span class="display-value">'+esc(final?(x.dsq?'DSQ':x.dns?'DNS':x.dnf?'DNF':x.pos===1?'WINNER':gap(x.gap)):x.points)+'</span></div>').join('')+'</div>';
+}
+function seasonScreen(d,page,withFollow=true){
+ if(page==='countdown')return displayCountdown(d).html;
+ if(page==='weekend'){
+  const w=PitWallSeason.weekend(d);
+  if(!w)return '<div class="display-empty">No upcoming race in the saved calendar.</div>';
+  return '<div class="season-special"><div class="display-view-heading"><span>'+esc(w.country==='United States'?w.circuit:w.country)+' · '+esc(w.dateLabel)+'</span><span>UK TIME</span></div>'+(w.sessions.length?w.sessions.map(x=>'<div class="weekend-session '+(x.next?'season-next':'')+'"><span>'+esc(x.day)+'</span><strong>'+esc(x.name)+'</strong><b>'+esc(x.time)+'</b><small>'+(x.active?'SCHEDULED NOW':x.past?'SCHEDULED END PASSED':x.next?'NEXT':'')+'</small></div>').join(''):'<div class="display-empty">Session times not yet available</div>')+'</div>';
+ }
+ if(page==='clock'){
+  const c=PitWallSeason.clock(Date.now());return '<div class="season-clock"><span>UK · '+esc(c.zone)+'</span><strong>'+esc(c.time)+'</strong><b>'+esc(c.day+' '+c.date)+'</b></div>';
+ }
+ if(page==='favourites'){
+  const f=PitWallSeason.focus(d,settings);
+  return '<div class="season-special"><div class="display-view-heading"><span>'+esc(f.year)+' CHAMPIONSHIP</span>'+(withFollow?followButton():'')+'</div><div class="season-team-summary"><span>'+esc(f.teamName||'No favourite team')+'</span><strong>'+esc(f.team?'P'+f.team.pos+' · '+f.team.points+' pts':'—')+'</strong></div><div class="season-focus-grid">'+(f.drivers.length?f.drivers.map(x=>'<article><strong style="color:'+teamColor(x.color)+'">'+esc(x.code)+'</strong><b>'+esc(x.position?'P'+x.position:'—')+'</b><span>'+esc(x.points!=null?x.points+' pts':'No standings')+'</span><small>Last race · '+esc(x.last)+'</small></article>').join(''):'<div class="display-empty">Choose drivers or a team to follow.</div>')+'</div><small class="season-note">'+esc(d.standingsEvent)+' · '+esc(d.standingsDate)+'</small></div>';
+ }
+ if(page==='podium'){
+  const rows=d.lastResults.filter(x=>x.pos>=1&&x.pos<=3&&!x.dsq&&!x.dns&&!x.dnf).sort((a,b)=>(a.pos??Infinity)-(b.pos??Infinity));
+  return '<div class="season-special"><div class="display-view-heading"><span>'+esc(d.standingsEvent)+'</span><span>RACE PODIUM</span></div><div class="season-podium">'+[2,1,3].map(pos=>{const x=rows.find(r=>r.pos===pos);return '<article class="podium-p'+pos+'"><span>P'+pos+'</span><strong style="color:'+teamColor(x?.color)+'">'+esc(x?.code||'—')+'</strong><small>'+esc(x?.team||'')+'</small></article>'}).join('')+'</div></div>';
+ }
+ return displaySeasonBoard(d,page);
 }
 function displayCountdown(d,now=Date.now()){
  const future=d.calendar.filter(x=>new Date(x.date).getTime()>now),next=future[0];
@@ -404,7 +442,7 @@ function renderDisplay(){
   $('displayMeta').textContent='SAVED DATA · '+d.standingsDate;
   $('displayReadoutLabel').textContent='MODE';$('displayReadout').textContent='SEASON';$('displayFlag').className='flag display-flag';$('displayFlag').textContent='SNAPSHOT';$('displayProgress').style.width='0%';
   if(displayPage==='countdown'){const c=displayCountdown(d);$('displayTitle').textContent=c.next?c.next.country:'Next Grand Prix';$('displayMeta').textContent='NEXT GRAND PRIX · SAVED CALENDAR';$('displayReadoutLabel').textContent='SEASON';$('displayReadout').textContent=c.next?String(c.next.year):'—';if(isLED())paintLED('displayStage',ledSeason(d,c));else $('displayStage').innerHTML=c.html}
-  else{$('displayTitle').textContent=displayLabels[displayPage];$('displayMeta').textContent=d.standingsEvent+' · '+d.standingsDate+' · SAVED DATA';if(isLED())paintLED('displayStage',ledSeason(d));else $('displayStage').innerHTML=displaySeasonBoard(d,displayPage)}
+  else{$('displayTitle').textContent=displayLabels[displayPage];$('displayMeta').textContent=d.standingsEvent+' · '+d.standingsDate+' · SAVED DATA';if(isLED())paintLED('displayStage',ledSeason(d));else {$('displayStage').innerHTML=seasonScreen(d,displayPage,false);}}
   return;
  }
  const r=run[mode],t=replayTime(d,r),snapshot=qual?qualRows(d,t):raceRows(d,t),f=last(d.status,t)?.[1]||'GREEN',flag=fmtFlag[f]||['TIMING',''];
@@ -541,12 +579,12 @@ const autoHasSession=()=>!!(autoState.frame&&['waiting','active','finishing'].in
 const autoStale=()=>!autoState.demo&&autoHasSession()&&(!!autoState.error||Date.now()-autoState.lastSuccess>45000||(['active','finishing'].includes(autoState.frame.state)&&(!autoState.frame.lastDataAt||Date.now()-new Date(autoState.frame.lastDataAt).getTime()>Math.max(90000,(Number(settings.delay)||0)*1000+90000))));
 function autoLayout(){
  const display=!!settings.display;
- $('main').innerHTML=display?'<section class="display-shell auto-shell"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="autoMeta">AUTO / LIVE</div><h1 id="autoTitle">Between races</h1></div><div class="display-header-right"><div class="display-readout"><span id="autoReadoutLabel">STATUS</span><strong id="autoReadout">—</strong></div><span id="autoFlag" class="flag display-flag">AUTO</span></div></div><div class="display-progress"><span id="autoProgress"></span></div><div class="display-stage" id="autoStage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true">Auto</button>'+(isLED()?followButton():'')+'</div><div class="auto-actions"><button id="autoDemo" class="display-small">Test drive</button><button id="autoSetup" class="display-small">Live setup</button></div></div></section>':
+ $('main').innerHTML=display?'<section class="display-shell auto-shell"><div class="display-header"><div class="display-title-group"><div class="display-kicker" id="autoMeta">AUTO / LIVE</div><h1 id="autoTitle">Between races</h1></div><div class="display-header-right"><div class="display-readout"><span id="autoReadoutLabel">STATUS</span><strong id="autoReadout">—</strong></div><span id="autoFlag" class="flag display-flag">AUTO</span></div></div><div class="display-progress"><span id="autoProgress"></span></div><div class="display-stage" id="autoStage"></div><div class="display-bar"><div class="display-view-controls"><button id="displayPrev" class="display-small" aria-label="Previous display">‹</button><div class="display-page" id="displayPageLabel"></div><button id="displayNext" class="display-small" aria-label="Next display">›</button><button id="displayRotate" class="display-small" aria-pressed="true">Auto</button>'+(isLED()?followButton():'<button type="button" id="idleFollowPicker" class="follow-button">Follow ▾</button>')+'</div><div class="auto-actions"><button id="autoDemo" class="display-small">Test drive</button><button id="autoSetup" class="display-small">Live setup</button></div></div></section>':
  '<section class="session"><div><p class="eyebrow" id="autoMeta">AUTO / LIVE</p><h1 id="autoTitle">Between races</h1><div class="subline" id="autoSub"></div></div><div class="session-status"><div class="lap-block"><p class="eyebrow" id="autoReadoutLabel">STATUS</p><div id="autoReadout" class="lap-number">—</div></div><span id="autoFlag" class="flag">AUTO</span></div></section><div class="progress-bar"><span id="autoProgress"></span></div><div id="autoNotice" class="auto-notice"></div>'+archivePicker('demoPicker','Test drive race')+'<div id="autoStage" class="auto-stage"></div><div class="auto-dashboard-toolbar"><div class="auto-actions"><button id="autoDemo" class="secondary">Test drive</button><button id="autoSetup" class="primary">Live setup</button></div><span class="muted" id="autoFoot">OpenF1 · Private live access</span></div>';
  $('autoSetup').onclick=()=>{renderLiveSetup();$('liveSetupDialog').showModal();checkConfiguration(false)};
  $('autoDemo').onclick=()=>autoState.demo||autoState.demoLoading?stopDemo():startDemo();if(!display)bindArchivePicker('demoPicker',()=>{if(autoState.demo||autoState.demoLoading)stopDemo();renderAuto()});
  if(display){
-  if(isLED())bindFollowPicker();
+  bindFollowPicker();if($('idleFollowPicker'))$('idleFollowPicker').onclick=()=>openFollowDialog();
   $('displayPrev').onclick=()=>advanceDisplay(-1);$('displayNext').onclick=()=>advanceDisplay(1);
   $('displayRotate').onclick=()=>{settings.displayAuto=!settings.displayAuto;displayRotated=Date.now();persistSettings();renderAuto()};
  }
@@ -686,7 +724,7 @@ function renderAuto(){
  $('autoDemo').textContent=autoState.demoLoading?'Cancel download':autoState.demo?'Stop demo':'Test drive';$('autoDemo').classList.toggle('active',!!autoState.demo||!!autoState.demoLoading);if(!display){$('demoPicker').disabled=!!autoState.demoLoading||!!autoState.demo;}
  if(!display){$('autoSub').textContent=autoState.demo?'Historical demonstration · '+replayMeta(autoState.demo.d).year+' '+replayMeta(autoState.demo.d).title:autoState.demoLoading?'Preparing '+selectedRace().title:f?.checkedAt?'Feed checked '+actualDate(f.checkedAt)+' UK':'Automatic session detection';$('autoNotice').textContent=info.note;$('autoNotice').className='auto-notice '+(info.stale||autoState.error?'warning':'');$('autoFoot').textContent=info.badge}
  else{const pages=displayPages();$('displayPageLabel').innerHTML='<strong>'+esc(displayLabels[displayPage])+'</strong><span>'+(pages.indexOf(displayPage)+1)+' / '+pages.length+'</span>';$('displayRotate').textContent=settings.displayAuto?'Auto':'Manual';$('displayRotate').classList.toggle('active',!!settings.displayAuto);$('displayRotate').setAttribute('aria-pressed',String(!!settings.displayAuto))}
- if(display&&isLED()&&$('followPicker'))$('followPicker').hidden=!has;
+ if(display&&isLED()&&$('followPicker'))$('followPicker').hidden=f?.state==='waiting';if(display&&!isLED()&&$('idleFollowPicker'))$('idleFollowPicker').hidden=has;
  if(has){
   const active=['active','finishing'].includes(f.state),flag=info.stale?['STALE','']:f.state==='waiting'?['WAITING','']:fmtFlag[f.flag]||['TIMING',''];const qual=f.kind!=='race';
   setTrackAppearance(info.stale||!active?'NEUTRAL':f.flag,f.state==='finishing');
@@ -705,9 +743,9 @@ function renderAuto(){
  }else{
   setTrackAppearance('NEUTRAL');$('autoTitle').textContent=autoState.demo?(autoState.demo.ended?'Test drive complete':'Awaiting demo session'):(display&&displayPage!=='countdown'?displayLabels[displayPage]:'Between races');
   $('autoFlag').className='flag '+(display?'display-flag':'');$('autoFlag').textContent=autoState.demo?'DEMO':info.badge; $('autoReadoutLabel').textContent='MODE';$('autoReadout').textContent='AUTO';$('autoProgress').style.width='0%';
-  const c=autoNextCountdown(f?.next);
-  if(display){if(isLED())paintLED('autoStage',ledSeason(d,c,autoState.demo?'DEMO':info.badge==='LOCKED'?'LOCKED':info.badge.includes('OFFLINE')?'OFFLINE':'SAVED'));else if(displayPage==='countdown')$('autoStage').innerHTML=c.html;else $('autoStage').innerHTML=displaySeasonBoard(d,displayPage)}
-  else $('autoStage').innerHTML='<div class="auto-idle-grid">'+c.html+'<section class="panel"><div class="panel-heading"><h2>Saved championship</h2><span class="helper">'+esc(d.standingsDate)+'</span></div>'+displaySeasonBoard(d,'drivers')+'</section></div>';
+  const c=displayCountdown(d);
+  if(display){if(isLED())paintLED('autoStage',ledSeason(d,c,autoState.demo?'SAVED':info.badge==='LOCKED'?'LOCKED':info.badge.includes('OFFLINE')?'OFFLINE':'SAVED'));else if(displayPage==='countdown')$('autoStage').innerHTML=c.html;else $('autoStage').innerHTML=seasonScreen(d,displayPage,false)}
+  else {$('autoStage').innerHTML='<div class="auto-idle-grid">'+c.html+'<section class="panel"><div class="panel-heading"><h2>Saved championship</h2><span class="helper">'+esc(d.standingsDate)+'</span></div>'+displaySeasonBoard(d,'drivers')+'</section><section class="panel">'+seasonScreen(d,'weekend')+'</section><section class="panel">'+seasonScreen(d,'favourites')+'</section></div>';bindFollowPicker(document.activeElement?.id==='followPicker')}
  }
 }
 
@@ -752,7 +790,7 @@ $('resetSettings').onclick=()=>{settings={...defaults,display:settings.display,l
 $('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else alert('On iPad Safari, use Share → Add to Home Screen for full-screen display.')}catch{alert('Full screen is unavailable in this browser. Add Pit Wall to your Home Screen instead.')}};
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&run[mode]&&!$('settingsDialog').open&&!['BUTTON','INPUT','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();$('play')?.click()}});
 setInterval(()=>{const now=performance.now(),dt=Math.max(0,(now-lastTick)/1000);lastTick=now;if(run[mode]?.playing&&data[mode]){const r=run[mode];const before=replayTime(data[mode],r);r.t=Math.min(data[mode].duration+settings.delay,r.t+Math.min(dt,2)*r.speed);const after=replayTime(data[mode],r);if(r.t>=data[mode].duration+settings.delay)r.playing=false;processReplayAlerts(data[mode],before,after,mode);renderReplay()}if(alertExpires&&Date.now()>=alertExpires){clearAlert();if(isLED())renderDisplay()}},300);
-setInterval(()=>{applyBrightness();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!ledAlertActive()&&!$('settingsDialog').open&&!$('followDialog').open&&displayRotationDue())advanceDisplay(1,true);else if(mode==='season'&&displayPage==='countdown'||(isLED()||displayPage==='map')&&!run[mode]?.playing)renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','results'][(['drivers','teams','results'].indexOf(seasonPage)+1)%3];seasonRotated=Date.now();renderSeason()}}},1000);
+setInterval(()=>{applyBrightness();refreshSeasonIfDue();if(mode==='auto'){tickAuto();return}if(settings.display&&data[mode]){if(settings.displayAuto&&!ledAlertActive()&&!$('settingsDialog').open&&!$('followDialog').open&&displayRotationDue())advanceDisplay(1,true);else if(mode==='season'&&['countdown','clock','weekend'].includes(displayPage)||(isLED()||displayPage==='map')&&!run[mode]?.playing)renderDisplay()}else if(mode==='season'&&data.season){renderCountdown();if(Date.now()-lastWeekendRefresh>=60000&&$('seasonWeekend')){lastWeekendRefresh=Date.now();$('seasonWeekend').innerHTML=seasonScreen(data.season,'weekend')}if(settings.autoScroll&&!$('settingsDialog').open&&Date.now()-seasonRotated>15000){seasonPage=['drivers','teams','favourites','podium','results'][(['drivers','teams','favourites','podium','results'].indexOf(seasonPage)+1)%5];seasonRotated=Date.now();renderSeason()}}},1000);
 $('display').onclick=()=>toggleDisplay();$('unlockLive').onclick=()=>doLiveSetup('unlock');$('testLive').onclick=()=>doLiveSetup('test');$('lockLive').onclick=()=>doLiveSetup('lock');$('checkLive').onclick=()=>{liveSetupMessage('Checking configuration…');checkConfiguration(true).then(()=>liveSetupMessage('Configuration check complete.'))};
 /* Remote pairing is opt-in. Keep the display's selected session and playback local. */
 const remoteShared=globalThis.PitWallRemote;

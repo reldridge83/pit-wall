@@ -15,9 +15,9 @@ try{
  assert.equal(await read('read'),null);
  assert.equal((await call('patch',{patch:{brightness:80},expectedRevision:0})).status,409);
  const initial=R.snapshot({team:'McLaren',brightness:90});assert.equal(initial.timingAlerts,true);
- const oldClient={...initial};delete oldClient.timingAlerts;
+ const oldClient={...initial};delete oldClient.timingAlerts;oldClient.rotationSeconds={...oldClient.rotationSeconds};for(const k of ['weekend','clock','favourites','podium'])delete oldClient.rotationSeconds[k];
  const a=await read('link',{settings:oldClient,display:{appliedRevision:0,mode:'Race replay',page:'Leaderboard',brightness:90,roster:[{code:'PIA',name:'Oscar Piastri',team:'McLaren',color:'#F47600',secret:'do not copy'}],accessKey:'never expose'}});
- assert.equal(a.revision,1);assert.equal(a.settings.timingAlerts,true);assert.equal(a.display.roster[0].code,'PIA');
+ assert.equal(a.revision,1);assert.equal(a.settings.timingAlerts,true);assert.equal(a.settings.rotationSeconds.weekend,20);assert.equal(a.settings.rotationSeconds.clock,15);assert.equal(a.display.roster[0].code,'PIA');
  assert.doesNotMatch(JSON.stringify(a),/secret|never expose|test-only/);
  // Reject arbitrary fields, duplicates, invalid numeric and time settings.
  for(const patch of [{lastMode:'auto'},{accessKey:'secret'},{brightness:101},{nightStart:'24:00'},{followDrivers:['PIA','PIA']},{followMode:'drivers',followDrivers:[]},{rotationSeconds:{team:999}}])assert.equal((await call('patch',{patch,expectedRevision:1})).status,400);
@@ -36,6 +36,11 @@ try{
  // Two simultaneous phone saves cannot lose updates unnoticed.
  const races=await Promise.all([call('patch',{patch:{brightness:70},expectedRevision:3}),call('patch',{patch:{brightness:75},expectedRevision:3})]);
  assert.deepEqual(races.map(x=>x.status).sort(),[200,409]);
+ // A legacy phone sends only its original rotation keys; preserve new settings.
+ const current=await read('read'),full={...current.settings.rotationSeconds,clock:0};
+ const changed=await read('patch',{patch:{rotationSeconds:full},expectedRevision:current.revision});
+ const legacy={...oldClient.rotationSeconds,team:30};const migrated=await read('patch',{patch:{rotationSeconds:legacy},expectedRevision:changed.revision});
+ assert.equal(migrated.settings.rotationSeconds.clock,0);assert.equal(migrated.settings.rotationSeconds.team,30);
  // Mock the documented Redis REST command transport, including CAS return shape.
  let storedRaw=null;const oldFetch=globalThis.fetch;
  globalThis.fetch=async(url,opts)=>{assert.equal(url,'https://redis.example');assert.equal(opts.headers.Authorization,'Bearer test-token');const args=JSON.parse(opts.body);assert.match(args[0],/GET|EVAL/);

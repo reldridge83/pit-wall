@@ -9,12 +9,12 @@ localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},navigat
 fetch:async url=>{if(url.includes('archive.json')){archiveRequests.push(url);return{ok:false,status:404}}return{ok:true,json:async()=>url.startsWith('/api/live')?{configured:false,unlocked:false}:JSON.parse(readFileSync(path.join(root,url),'utf8'))}}});
 const evaluate=s=>vm.runInContext(s,context);
 (async()=>{
- evaluate(readFileSync(path.join(root,'archive.js'),'utf8'));evaluate(readFileSync(path.join(root,'circuit.js'),'utf8'));evaluate(readFileSync(path.join(root,'led.js'),'utf8'));evaluate(readFileSync(path.join(root,'app.js'),'utf8'));await new Promise(r=>setImmediate(r));
+ evaluate(readFileSync(path.join(root,'archive.js'),'utf8'));evaluate(readFileSync(path.join(root,'season.js'),'utf8'));evaluate(readFileSync(path.join(root,'circuit.js'),'utf8'));evaluate(readFileSync(path.join(root,'led.js'),'utf8'));evaluate(readFileSync(path.join(root,'app.js'),'utf8'));await new Promise(r=>setImmediate(r));
  assert.equal(evaluate('weatherLabel([0,19,25,0])'),'Dry');
  assert.equal(evaluate('weatherLabel([0,19,25,1])'),'Rain');
  assert.equal(evaluate('weatherLabel(null)'),'Unknown');
  await evaluate('changeMode("race")');
- for(const page of ['leaderboard','team','strategy','weather','control','map','countdown','drivers','teams','results'])assert.ok(readFileSync(path.join(root,'index.html'),'utf8').includes('id="rotation-'+page+'"'));
+ for(const page of ['leaderboard','team','strategy','weather','control','map','countdown','weekend','drivers','teams','favourites','podium','results','clock'])assert.ok(readFileSync(path.join(root,'index.html'),'utf8').includes('id="rotation-'+page+'"'));
  assert.equal(el('rotation-leaderboard').value,'20');assert.equal(el('rotation-strategy').value,'8');
  assert.match(el('rotation-strategy').innerHTML,/option value="0">Off/);
  el('rotation-strategy').value='15';el('rotation-strategy').oninput();
@@ -177,9 +177,9 @@ const evaluate=s=>vm.runInContext(s,context);
  assert.equal(evaluate('isNightAt(new Date(2026,11,20,15,0),{nightDimming:true,nightStart:"14:00",nightEnd:"14:00"})'),false);
  await evaluate('changeMode("qual");');evaluate('run.qual.t=3600;toggleDisplay()');assert.match(el('displayReadout').innerHTML,/Q3/);assert.match(el('displayStage').innerHTML,/display-order/);
  await evaluate('changeMode("season")');assert.match(el('displayStage').innerHTML,/display-countdown-grid|Calendar update required/);
- evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/display-season-order/);assert.match(el('displayTitle').textContent,/Drivers/);
+ evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/UK TIME|No upcoming race/);evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/display-season-order/);assert.match(el('displayTitle').textContent,/Drivers/);
  evaluate('advanceDisplay(1)');assert.match(el('displayTitle').textContent,/Constructors/);
- evaluate('advanceDisplay(1)');assert.match(el('displayTitle').textContent,/Latest race/);
+ evaluate('advanceDisplay(1)');assert.match(el('displayTitle').textContent,/Favourite team/);assert.match(el('displayStage').innerHTML,/CHAMPIONSHIP/);evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/RACE PODIUM/);evaluate('advanceDisplay(1)');assert.match(el('displayTitle').textContent,/Latest race/);evaluate('advanceDisplay(1)');assert.match(el('displayStage').innerHTML,/season-clock/);evaluate('advanceDisplay(1)');assert.equal(evaluate('displayPage'),'countdown');
  // v1.1.1: persistent status colours, separate from temporary alerts.
  await evaluate('changeMode("race")');evaluate('run.race.t=130;renderReplay()');assert.equal(context.document.body.dataset.trackState,'amber');
  evaluate('run.race.t=420;renderReplay()');assert.equal(context.document.body.dataset.trackState,'neutral');

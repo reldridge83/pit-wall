@@ -60,5 +60,13 @@ async function location(id,params,signal){
  if(!r.ok)throw Error('OpenF1 location unavailable ('+r.status+').');
  const j=await r.json();if(!Array.isArray(j))throw Error('Invalid location data');return j;
 }
-const api={normalize,load,endpoints,location};root.PitWallArchive=api;if(typeof module!=='undefined')module.exports=api;
+async function publicRows(endpoint,params,signal){
+ if(!['sessions','drivers','session_result','championship_drivers','championship_teams'].includes(endpoint))throw Error('Unsupported public endpoint');
+ await permit(signal);
+ const query=Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
+ const r=await root.fetch('https://api.openf1.org/v1/'+endpoint+'?'+query,{credentials:'omit',signal});
+ if(!r.ok)throw Error('OpenF1 '+endpoint+' unavailable ('+r.status+')');
+ const j=await r.json();if(!Array.isArray(j))throw Error('Invalid '+endpoint+' response');return j;
+}
+const api={normalize,load,endpoints,location,publicRows};root.PitWallArchive=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

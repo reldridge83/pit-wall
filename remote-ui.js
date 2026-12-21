@@ -18,7 +18,7 @@
    const label=node('label',undefined,'field');label.htmlFor='rotation-'+p;
    const title=node('span',R.labels[p]),select=node('select');select.id=label.htmlFor;
    for(const n of R.durations)select.append(new Option(n===0?'Off':n+' sec',String(n)));
-   label.append(title,select);$(['countdown','drivers','teams','results'].includes(p)?'seasonRotation':'raceRotation').append(label);
+   label.append(title,select);$(['countdown','weekend','drivers','teams','favourites','podium','results','clock'].includes(p)?'seasonRotation':'raceRotation').append(label);
   }
  }
  function rosterNow(){return roster.length?roster:fallback}

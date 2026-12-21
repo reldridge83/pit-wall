@@ -2,8 +2,8 @@
    tokens, playback state, URL or arbitrary HTML. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.PitWallRemote=api})(globalThis,()=>{
  const durations=[0,5,8,10,15,20,30,45,60];
- const rotation={leaderboard:20,team:10,strategy:8,weather:5,control:10,map:15,countdown:15,drivers:15,teams:15,results:15};
- const labels={leaderboard:'Leaderboard',team:'Following',strategy:'Tyre strategy',weather:'Track conditions',control:'Race control',map:'Circuit map',countdown:'Countdown',drivers:'Driver standings',teams:'Constructor standings',results:'Latest results'};
+ const rotation={leaderboard:20,team:10,strategy:8,weather:5,control:10,map:15,countdown:15,weekend:20,drivers:15,teams:15,favourites:15,podium:10,results:15,clock:15};
+ const labels={leaderboard:'Leaderboard',team:'Following',strategy:'Tyre strategy',weather:'Track conditions',control:'Race control',map:'Circuit map',countdown:'Countdown',weekend:'Weekend schedule',favourites:'Following & favourite team',podium:'Last race podium',clock:'Clock & date',drivers:'Driver standings',teams:'Constructor standings',results:'Latest results'};
  const base={team:'McLaren',followMode:'favourite',followTeam:'',followDrivers:[],brightness:100,nightDimming:true,nightStart:'22:00',nightEnd:'07:00',nightBrightness:35,nightSleep:false,displayAuto:true,displayRows:'5',displayStyle:'led',raceAlerts:true,timingAlerts:true,delay:0,keepAwake:false,rotationSeconds:rotation};
  const keys=Object.keys(base),bools=['nightDimming','nightSleep','displayAuto','raceAlerts','timingAlerts','keepAwake'];
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
@@ -22,7 +22,7 @@
   if(k==='nightStart'||k==='nightEnd')return clock(v);
   if(k==='displayRows')return ['5','8','10'].includes(v);
   if(k==='displayStyle')return ['led','classic'].includes(v);
-  if(k==='rotationSeconds')return obj(v)&&Object.keys(v).length===Object.keys(rotation).length&&Object.keys(rotation).every(p=>own(v,p)&&durations.includes(v[p]));
+  if(k==='rotationSeconds')return obj(v)&&Object.keys(v).every(p=>own(rotation,p)&&durations.includes(v[p]))&&['leaderboard','team','strategy','weather','control','map','countdown','drivers','teams','results'].every(p=>own(v,p));
   return false;
  }
  function copy(v){return JSON.parse(JSON.stringify(v))}

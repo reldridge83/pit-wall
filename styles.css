@@ -272,3 +272,17 @@ body[data-night-sleep="true"].display-mode #autoStage>*{visibility:hidden}
 .alert-fastest{background:#261838;border-color:#c97cff}.alert-fastest .alert-kicker,.alert-fastest .alert-detail{color:#ecd1ff}
 .alert-leader{background:#291d12;border-color:#ffab58}
 body[data-night-sleep="true"].display-mode .race-alert{display:none!important}
+
+/* Between-race schedule, championship focus, podium and clock. */
+.season-extra{margin-top:14px}
+.season-special{display:flex;flex-direction:column;gap:10px;padding:14px;min-width:0;flex:1}
+.weekend-session{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:7px;align-items:center;padding:9px 6px;border-bottom:1px solid var(--line);font-size:clamp(13px,2vw,22px)}
+.weekend-session span,.weekend-session small{color:var(--muted)}.weekend-session b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.weekend-session small{grid-column:2/-1;font-size:10px}.weekend-session small:empty{display:none}
+.weekend-session.season-next{color:var(--accent);box-shadow:inset 3px 0 var(--accent);background:#33271c}
+.season-team-summary{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#202a37;border-radius:8px;padding:12px;font-size:clamp(14px,2.1vw,30px);flex-wrap:wrap}
+.season-team-summary strong{color:var(--accent);white-space:nowrap}
+.season-focus-grid{display:flex;gap:8px;flex:1}.season-focus-grid article{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#202a37;border-radius:8px;padding:12px;min-width:0}
+.season-focus-grid article strong{font-size:clamp(22px,4vw,52px)}.season-focus-grid article b{font-size:clamp(24px,5vw,64px)}.season-focus-grid small{color:var(--muted);text-align:center}
+.season-podium{display:flex;gap:8px;align-items:end;flex:1;min-height:180px}.season-podium article{background:#202a37;border-radius:8px 8px 0 0;flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:12px 4px;gap:8px;min-height:120px}.season-podium strong{font-size:clamp(21px,4vw,52px)}.season-podium small{overflow-wrap:anywhere}.season-podium .podium-p1{min-height:180px;border-top:3px solid #ffd252}.season-podium .podium-p2{min-height:145px;border-top:3px solid #d7dbe1}.season-podium .podium-p3{border-top:3px solid #d68c53}
+.season-clock{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:15px;min-height:240px;color:var(--muted);text-align:center}.season-clock strong{color:#fff;font-size:clamp(68px,17vw,196px);font-variant-numeric:tabular-nums;line-height:1}.season-clock b{color:var(--accent);font-size:clamp(21px,4vw,45px)}

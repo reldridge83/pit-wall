@@ -62,12 +62,16 @@ for typ in ['race','qual']:
  write(typ+'.json',data)
 print('Replay built')
 calendar=[]
+names={'Practice 1','Practice 2','Practice 3','Sprint Qualifying','Sprint','Qualifying','Race'}
 for year in (2026,2027):
- for x in get('sessions-'+str(year)):
-  if x['session_name']=='Race' and not x.get('is_cancelled'):
-   calendar.append({'date':x['date_start'],'year':year,'country':x['country_name'],'circuit':x['circuit_short_name'],'location':x['location'],'sessionKey':x['session_key']})
-calendar.sort(key=lambda x:x['date'])
-summary={'asOf':'2026-12-20','calendar':calendar,'standingsDate':'2025-07-06','standingsEvent':'2025 British Grand Prix'}
+ sessions=[x for x in get('sessions-'+str(year)) if not x.get('is_cancelled') and x['session_name'] in names]
+ for x in sessions:
+  if x['session_name']=='Race':
+   weekend=[{'name':s['session_name'],'start':s['date_start'],'end':s.get('date_end'),'id':s['session_key']} for s in sessions if s['meeting_key']==x['meeting_key']]
+   weekend.sort(key=lambda s:stamp(s['start']))
+   calendar.append({'date':x['date_start'],'end':x.get('date_end'),'year':year,'country':x['country_name'],'circuit':x['circuit_short_name'],'location':x['location'],'sessionKey':x['session_key'],'meetingKey':x['meeting_key'],'sessions':weekend})
+calendar.sort(key=lambda x:stamp(x['date']))
+summary={'asOf':'2026-12-20','calendarChecked':'2026-12-21','calendar':calendar,'standingsDate':'2025-07-06','standingsEvent':'2025 British Grand Prix'}
 if (raw/'latest-drivers.json').exists() and (raw/'latest-championship_drivers.json').exists() and (raw/'latest-championship_teams.json').exists():
  prefix='latest'; summary['standingsDate']='2026-12-06';summary['standingsEvent']='2026 Abu Dhabi Grand Prix'
 else: prefix='race'

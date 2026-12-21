@@ -60,7 +60,7 @@ export function createRemoteHandler({key,store,local=false}){
     }
     if(op==='patch'||op==='sync'){
      if(op==='patch'&&body.expectedRevision!==s.revision)return reply({error:'Settings changed on another device. Review and save again.',state:publicState(s)},409);
-     let p;try{p=Shared.patch(body.patch||{});const merged=Shared.check({...s.settings,...p});if(Object.keys(Shared.diff(s.settings,merged)).length){s={...s,settings:merged,revision:s.revision+1,updatedAt:now()}}}catch(e){return reply({error:e.message},400)}
+     let p;try{p=Shared.patch(body.patch||{});const merged=Shared.check({...s.settings,...p,...(p.rotationSeconds?{rotationSeconds:{...s.settings.rotationSeconds,...p.rotationSeconds}}:{})});if(Object.keys(Shared.diff(s.settings,merged)).length){s={...s,settings:merged,revision:s.revision+1,updatedAt:now()}}}catch(e){return reply({error:e.message},400)}
     }
     if(op==='sync'||op==='link')s={...s,display:heartbeat(body.display,s.revision)||s.display};
     if(await store.cas(old,JSON.stringify(s)))return reply({state:publicState(s),pollSeconds:local?4:12});

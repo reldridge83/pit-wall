@@ -318,10 +318,56 @@ function countdown(b,m){
  b.text(0,58,m.source==='DEMO'?'DEMO SESSION':'SCHEDULED START',C.muted,1,128,'center');
 }
 function standings(b,m){
- const titles={drivers:'DRIVER STANDINGS',teams:'TEAM STANDINGS',results:'LAST RACE'};
+ const titles={drivers:(m.year?m.year+' ':'')+'DRIVER STANDINGS',teams:(m.year?m.year+' ':'')+'TEAM STANDINGS',results:m.year&&m.event?m.year+' '+m.event+' RESULT':'LAST RACE'};
  const rows=m.rows||[],limit=m.limit||5,dy=limit===10?6:Math.floor(55/limit);
  if(limit===10){b.text(1,0,m.source||'SAVED',C.muted,1,31);b.text(34,0,titles[m.page],C.white,1,93)}else header(b,m,titles[m.page]);
- rows.slice(0,limit).forEach((x,i)=>{const y=(limit===10?5:9)+i*dy;if(x.followed)b.rect(0,y,1,5,C.orange);b.text(2,y,String(x.position),C.white,1,10,'right');b.text(16,y,x.code,colour(x.color),1,74);b.text(94,y,val(x),C.white,1,33,'right')});
+ rows.slice(0,limit).forEach((x,i)=>{const y=(limit===10?5:9)+i*dy;if(x.followed)b.rect(0,y,1,5,C.orange);b.text(2,y,String(x.position??'-'),C.white,1,10,'right');b.text(16,y,x.code,colour(x.color),1,74);b.text(94,y,val(x),C.white,1,33,'right')});
+}
+function weekend(b,m){
+ const w=m.weekend;
+ header(b,m,w?(w.country==='United States'?w.circuit:w.country):'WEEKEND SCHEDULE');
+ if(!w){b.big(0,25,'NO UPCOMING RACE',C.white,128,2);return}
+ b.text(1,9,w.dateLabel,C.muted,1,91);b.text(92,9,'UK TIME',C.blue,1,35,'right');
+ if(!w.sessions?.length){b.big(0,27,'TIMES UNAVAILABLE',C.white,128,2);return}
+ w.sessions.slice(0,5).forEach((x,i)=>{
+  const y=17+i*9,c=x.next?C.orange:x.past?C.muted:C.white;
+  if(x.next)b.rect(0,y,2,5,C.orange);
+  b.text(4,y,x.day,c,1,17);b.text(23,y,x.label,c,1,72);b.text(99,y,x.time,c,1,28,'right');
+ });
+}
+function favourites(b,m){
+ const f=m.focus||{drivers:[]};
+ header(b,m,(f.year||'')+' CHAMPIONSHIP');
+ b.text(1,10,'FAVOURITE TEAM',C.muted,1,126);
+ b.text(1,18,f.teamName||'NOT SELECTED',C.orange,1,91);
+ b.text(94,18,f.team?'P'+f.team.pos:'-',C.white,1,33,'right');
+ b.text(1,25,f.team?(f.team.points+' PTS'):'NO STANDINGS',C.white,1,126);
+ b.rect(0,32,128,1,C.line);
+ b.text(1,35,'DRIVER',C.muted,1,30);b.text(33,35,'CHAMP',C.muted,1,31);b.text(65,35,'PTS',C.muted,1,30,'right');b.text(98,35,'LAST GP',C.muted,1,30,'right');
+ if(!f.drivers.length){b.text(1,48,'SELECT DRIVERS TO FOLLOW',C.white,1,126);return}
+ f.drivers.slice(0,2).forEach((x,i)=>{
+  const y=44+i*10;
+  b.text(1,y,x.code,colour(x.color),1,30);b.text(33,y,x.position?'P'+x.position:'-',C.white,1,30);b.text(65,y,x.points??'-',C.white,1,30,'right');b.text(98,y,x.last||'-',C.white,1,29,'right');
+ });
+}
+function podium(b,m){
+ header(b,m,m.year+' '+m.event);
+ b.text(1,10,'LAST RACE PODIUM',C.muted,1,126,'center');
+ const rows=m.rows||[];
+ [2,1,3].forEach((p,i)=>{
+  const x=i*43,row=rows.find(r=>r.position===p),y=p===1?19:27,w=i===2?42:43;
+  const c=p===1?C.yellow:p===2?C.white:C.orange;
+  b.text(x,y,'P'+p,c,1,w,'center');
+  b.big(x,y+9,row?.code||'-',colour(row?.color),w,3);
+  b.rect(x+2,p===1?47:52,w-4,p===1?15:10,C.line);
+  b.text(x,p===1?52:55,p===1?'WINNER':p===2?'2ND':'3RD',c,1,w,'center');
+ });
+}
+function clock(b,m){
+ const c=m.clock;if(!c)return;
+ b.text(1,2,'UK TIME',C.muted,1,90);b.text(92,2,c.zone,C.muted,1,35,'right');
+ b.big(0,13,c.time,C.white,128,4);
+ b.big(0,40,c.day+' '+c.date,C.orange,128,2);
 }
 function alert(b,m,a){
  // Timing popups use their own compact three-tier layout at native resolution.
@@ -351,7 +397,7 @@ function frame(m){
  const b=make();
  if(m.alert&&!m.stale&&m.alerts&&(!m.alert.expectedFlag||m.alert.expectedFlag===m.flag))alert(b,m,m.alert);
  else if(m.page==='leaderboard'&&m.waiting){header(b,m,m.title,true);b.big(0,23,'AWAITING',C.white,128,2);b.big(0,38,'TIMING',C.muted,128,2)}
- else ({leaderboard:renderBoard,team:follow,strategy,map:circuitMap,weather,control,countdown,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
+ else ({leaderboard:renderBoard,team:follow,strategy,map:circuitMap,weather,control,countdown,weekend,favourites,podium,clock,drivers:standings,teams:standings,results:standings}[m.page]||renderBoard)(b,m);
  return b;
 }
 function draw(canvas,buffer){

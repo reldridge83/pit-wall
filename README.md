@@ -1,6 +1,25 @@
-# Pit Wall v1.7.1
+# Pit Wall v1.8.0
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.8.0 — everyday shelf display
+
+Choose **Auto / Live → Display → Auto** for the intended always-on setup for Max. Between races the LED preview cycles through:
+
+1. Next Grand Prix — race-start countdown (not the practice-session countdown).
+2. Weekend schedule — five sessions, including sprint weekends, with UK times, local day and an orange marker for the next scheduled session. The bundled schedule covers all 24 2027 weekends. Times are converted from UTC using Europe/London, including BST.
+3. Drivers’ championship — the saved standings year is explicitly shown.
+4. Constructors’ championship.
+5. Favourite team & drivers — favourite constructor position and points, plus chosen team/driver championship positions, points and latest race results. Use Follow to adjust the two drivers.
+6. Last race podium — P1/P2/P3 with original team colours and event/year.
+7. Latest race results.
+8. UK clock and date — 24-hour time with GMT/BST.
+
+Each page is independently configurable in the display's gear menu or the existing paired iPhone remote's Screens tab. Set Clock (or any other page) to Off to omit it from automatic rotation. Manual page navigation remains available. Old pairing profiles and settings inherit defaults for the four new screens. Classic dedicated display also supports the new pages.
+
+The 2027 race weekend schedule is bundled from OpenF1 as retrieved 21 December 2026; future schedules may change. Saved standings are the 2026 Abu Dhabi snapshot and are not labelled as 2027 results. While in Season or idle Auto mode and online the app checks the public session calendar about every six hours, and attempts to refresh championship and race results after the latest scheduled race end (at least two hours later). A successful complete update is cached in browser storage; incomplete, inaccessible or rate-limited responses retain the last usable snapshot. OpenF1 historical publication timing may vary. The calendar and standings work without a live subscription. Leave Auto / Live selected with a configured, unlocked paid live provider for automatic session detection and switching; otherwise the display stays on saved season pages. It returns to the season rotation when the session ends. Test drive exercises this transition without live access.
+
+The browser renders a genuine 128 × 64 logical framebuffer. No physical panel test has yet been performed. The existing replay data and circuit files are byte-for-byte unchanged. Update by extracting and uploading the entire ZIP, including the new season.js and data/season.json; hard-refresh the display and iPhone remote after deployment.
 
 ## v1.7.1 — race leader and fastest timed lap pop-ups
 
