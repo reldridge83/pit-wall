@@ -45,7 +45,22 @@ assert.match(entries(f('weather',{flag:'VSC',alert:{style:'sc',title:'VIRTUAL SC
 assert.match(entries(f('leaderboard',{flag:'GREEN',alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/GREEN.*MCLAREN/);
 assert.doesNotMatch(entries(f('leaderboard',{flag:'RED',stale:true,alert:{style:'red',title:'RED FLAG',expectedFlag:'RED'}})),/SESSION SUSPENDED/);
 assert.deepEqual(pixel(f('leaderboard',{flag:'RED',stale:true}),103,0),L.C.muted);
+// Large letterforms remain native matrix pixels. Check P's bowl and the
+// diagonal of 2 at 3× scale, plus the round degree symbol at 2× scale.
+const typography=f('team',{followTitle:'Ferrari',follow:[{position:2,code:'HAM',color:'#ff4545',value:'+5.361',tyre:'I',pit:0},{position:15,code:'LEC',color:'#ff4545',value:'+41.447',tyre:'M',pit:0}]});
+assert.match(entries(typography),/HAM P2 \+5\.361.*LEC P15 \+41\.447/);
+for(const [x,y] of [[15,25],[26,25],[29,28],[15,45],[46,31],[43,34],[40,37],[37,40],[34,44]])assert.deepEqual(pixel(typography,x,y),L.C.white,'font stroke '+x+','+y);
+assert.deepEqual(pixel(typography,29,45),[0,0,0]); // P's lower right remains open
+assert.deepEqual(pixel(typography,46,37),[0,0,0]); // diagonal 2, not a boxy Z
+const temperatures=f('weather',{weather:[0,19,25,0]});
+assert.match(entries(temperatures),/19°C.*25°C/);
+for(const [x,y] of [[100,22],[98,24],[105,24],[100,28]])assert.deepEqual(pixel(temperatures,x,y),L.C.white);
+assert.deepEqual(pixel(temperatures,101,24),[0,0,0]); // unlit centre of degree sign
+// Text, even with a three-digit gap, stays in its original half of the matrix.
+const wideGap=f('team',{follow:[{position:20,code:'HAM',value:'+123.456'},{position:19,code:'LEC',value:'+456.789'}]});
+assert.ok(wideGap.entries.includes('+123.456')&&wideGap.entries.includes('+456.789'));
+for(let y=47;y<58;y++)assert.deepEqual(pixel(wideGap,63,y),L.C.line);
 assert.match(entries(f('countdown',{next:null})),/CALENDAR.*UPDATE NEEDED/);
 assert.match(entries(f('countdown',{next:{circuit:'Suzuka',date:'2027-03-01T00:00:00Z'},now:Date.parse('2027-02-28T00:00:00Z')})),/SUZUKA.*01 DAYS/);
-console.log('PASS: 128×64 framebuffers, filtered race-control summaries, complete paginated decisions, leaderboard-only compact status box, bounded alert model, stale feed override and countdown.');
-if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v142-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}
+console.log('PASS: 128×64 framebuffers, filtered race-control summaries, complete paginated decisions, leaderboard-only compact status box, conventional large glyphs, bounded alert model, stale feed override and countdown.');
+if(process.env.LED_PREVIEW){const fs=require('node:fs');for(const [p,extra] of [['leaderboard',{flag:'SC',limit:5}],['team',{flag:'VSC'}],['control',{flag:'GREEN'}],['weather',{flag:'RED'}],['leaderboard10',{flag:'YELLOW',limit:10}]]){const b=f(p==='leaderboard10'?'leaderboard':p,extra);fs.writeFileSync('/tmp/pit-v143-'+p+'.ppm',Buffer.concat([Buffer.from('P6\n128 64\n255\n'),Buffer.from(b.pixels)]))}}

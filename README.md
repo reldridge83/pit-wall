@@ -1,6 +1,12 @@
-# Pit Wall v1.4.2
+# Pit Wall v1.4.3
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.4.3 — conventional LED typography
+- Large positions, driver initials, timing gaps, temperatures, countdowns and alert headlines use an independent, original 5 × 7 pixel typeface. The P has a full rounded bowl, the 2 has a diagonal stroke, numerals use conventional outlines, and the large degree sign is a small hollow ring.
+- Medium and large labels are fitted to available native matrix pixels, retaining the established panel bounds and complete three-decimal gaps; no browser font or additional screen resolution is involved. The dense leaderboard/header retain their compact 3 × 5 font, with improved P, R, 2 and degree glyphs.
+- Timing, flags, alerts, control messages and dashboard behavior are unchanged. This remains a browser pixel-matrix preview; physical hardware has not been tested.
+- **Upgrade from v1.4.2:** extract and replace **led.js, index.html, sw.js and README.md** in the existing repository. Commit, let Vercel redeploy, and hard-refresh. The dashboard footer should show **v1.4.3**.
 
 ## v1.4.2 — compact leaderboard flag badge
 - The filled track-status box is now 25 × 7 pixels (previously 37 × 9), with the same 3 × 5 lettering as the leaderboard header. The entire box fits within the original header, leaving the divider and the followed-driver panel untouched.

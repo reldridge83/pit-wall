@@ -5,10 +5,25 @@
 const W=128,H=64;
 const C={white:[245,245,238],muted:[142,154,166],dim:[54,65,76],line:[30,43,55],orange:[255,130,30],green:[38,235,110],yellow:[255,203,32],red:[255,36,45],purple:[202,115,255],blue:[77,173,255]};
 const glyphs={
- A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34653',H:'55755',I:'72227',J:'11153',K:'55655',L:'44447',M:'57755',N:'57775',O:'25552',P:'65644',Q:'25573',R:'65655',S:'34616',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',
- '0':'75557','1':'26227','2':'71147','3':'71617','4':'55711','5':'74617','6':'74657','7':'71111','8':'75757','9':'75717',
- ' ':'00000','.':'00002',':':'02020','-':'00700','+':'02720','/':'11244','%':'51245','?':'71202','#':'57575','>':'42124','=':'07070','!':'22202',"'":'22000','°':'62000','~':'03500','_':'00007','&':'25453'
+ A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34653',H:'55755',I:'72227',J:'11153',K:'55655',L:'44447',M:'57755',N:'57775',O:'25552',P:'75744',Q:'25573',R:'75655',S:'34616',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',
+ '0':'75557','1':'26227','2':'71747','3':'71617','4':'55711','5':'74617','6':'74657','7':'71111','8':'75757','9':'75717',
+ ' ':'00000','.':'00002',':':'02020','-':'00700','+':'02720','/':'11244','%':'51245','?':'71202','#':'57575','>':'42124','=':'07070','!':'22202',"'":'22000','°':'25200','~':'03500','_':'00007','&':'25453'
 };
+/* The large display uses its own conventional 5×7 letterforms.
+   Small status/leaderboard labels keep the separate compact 3×5 font.
+   Row masks describe individual matrix pixels, not a browser font. */
+const largeGlyphs={
+ A:[14,17,17,31,17,17,17],B:[30,17,17,30,17,17,30],C:[14,17,16,16,16,17,14],D:[30,17,17,17,17,17,30],E:[31,16,16,30,16,16,31],F:[31,16,16,30,16,16,16],G:[14,17,16,23,17,17,15],H:[17,17,17,31,17,17,17],I:[31,4,4,4,4,4,31],J:[7,2,2,2,18,18,12],K:[17,18,20,24,20,18,17],L:[16,16,16,16,16,16,31],M:[17,27,21,21,17,17,17],N:[17,25,21,19,17,17,17],O:[14,17,17,17,17,17,14],P:[30,17,17,30,16,16,16],Q:[14,17,17,17,21,18,13],R:[30,17,17,30,20,18,17],S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],U:[17,17,17,17,17,17,14],V:[17,17,17,17,17,10,4],W:[17,17,17,21,21,27,17],X:[17,17,10,4,10,17,17],Y:[17,17,10,4,4,4,4],Z:[31,1,2,4,8,16,31],
+ '0':[14,17,17,17,17,17,14],'1':[4,12,4,4,4,4,14],'2':[14,17,1,2,4,8,31],'3':[30,1,1,14,1,1,30],'4':[2,6,10,18,31,2,2],'5':[31,16,16,30,1,1,30],'6':[14,16,16,30,17,17,14],'7':[31,1,2,4,8,8,8],'8':[14,17,17,14,17,17,14],'9':[14,17,17,15,1,1,14],
+ ' ':[0,0,0,0,0,0,0],'.':[0,0,0,0,0,3,3],':':[0,3,3,0,3,3,0],'-':[0,0,0,31,0,0,0],'+':[0,4,4,31,4,4,0],'/':[1,1,2,4,8,16,16],'%':[25,25,2,4,8,19,19],'?':[14,17,1,2,4,0,4],'#':[10,10,31,10,31,10,10],'>':[16,8,4,2,4,8,16],'=':[0,0,31,0,31,0,0],'!':[1,1,1,1,1,0,1],"'":[3,3,1,0,0,0,0],'°':[6,9,9,6,0,0,0],'~':[0,0,0,9,22,0,0],'_':[0,0,0,0,0,0,31],'&':[12,18,20,8,21,18,13]
+};
+const narrow={' ':3,'.':2,':':2,'!':1,"'":2,'°':4};
+// Round the glyph dimensions at the actual target height. Proportional
+// punctuation keeps complete three-decimal gaps inside a 63-pixel half-panel.
+function largeMetrics(s,h){
+ const gap=Math.max(1,Math.round(h/7)),glyphs=[...s].map(ch=>{const nativeWidth=narrow[ch]||5;return {rows:largeGlyphs[ch]||largeGlyphs['?'],nativeWidth,w:Math.max(1,Math.round(nativeWidth*h/7))}});
+ return {glyphs,gap,width:Math.max(0,glyphs.reduce((n,g)=>n+g.w+gap,0)-gap)};
+}
 const clean=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[—–−]/g,'-').replace(/→/g,'>').replace(/…/g,'...').replace(/[^A-Z0-9 .:\-+/%?#>=!'°~_&]/g,' ').replace(/\s+/g,' ').trim();
 const colour=x=>/^#[0-9a-f]{6}$/i.test(x||'')?[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)):C.white;
 const width=(s,z=1)=>Math.max(0,(clean(s).length*4-1)*z);
@@ -24,7 +39,26 @@ function make(){
   entries.push(s);
   for(let k=0;k<s.length;k++){const g=glyphs[s[k]]||glyphs['?'];for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(Number(g[j])&(4>>i))rect(x+k*4*z+i*z,y+j*z,z,z,c)}
  }
- function big(x,y,s,c,max,z=3,align='center'){while(z>1&&width(s,z)>max)z--;text(x,y,s,c,z,max,align)}
+ function big(x,y,s,c,max,z=3,align='center'){
+  s=clean(s);if(!s)return;
+  // Slots are unchanged: 11/14/21 pixels for medium, large and largest labels.
+  // Fit at a whole-pixel height rather than flooring the text to tiny type.
+  let h=z>=4?21:z===3?14:z===2?11:7,m=largeMetrics(s,h);
+  while(h>7&&m.width>max)m=largeMetrics(s,--h);
+  if(m.width>max){text(x,y,s,c,1,max,align);return}
+  if(align==='right')x+=max-m.width;else if(align==='center')x+=Math.floor((max-m.width)/2);
+  entries.push(s);
+  for(const g of m.glyphs){
+   for(let j=0;j<h;j++){
+    const row=g.rows[Math.floor((j+0.5)*7/h)];
+    for(let i=0;i<g.w;i++){
+     const col=Math.floor((i+0.5)*g.nativeWidth/g.w);
+     if(row&(1<<(g.nativeWidth-1-col)))dot(x+i,y+j,c);
+    }
+   }
+   x+=g.w+m.gap;
+  }
+ }
  return {pixels,entries,dot,rect,text,big};
 }
 /* A filled flag box, not just coloured lettering. Also distinguish lost data. */
@@ -163,7 +197,7 @@ function follow(b,m){
  header(b,m,m.followTitle||'FOLLOWING');
  const rows=m.follow||[];if(!rows.length){b.big(0,24,'NO TIMING',C.muted,128,2);return}
  const w=rows.length>1?63:128;
- rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,11,x.code,tc,w,2);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,(x.tyre||'TYRE -')+' PIT '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
+ rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,10,x.code,tc,w,3);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,(x.tyre||'TYRE -')+' PIT '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
 }
 function weather(b,m){
  header(b,m,'CONDITIONS');
