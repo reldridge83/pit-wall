@@ -1,6 +1,24 @@
-# Pit Wall v1.8.0
+# Pit Wall v1.8.1
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.8.1 — Historic legends (archive-only update)
+
+A new **Historic legends** group in Race replay adds six fully bundled races:
+- 1993 European Grand Prix, Donington Park — Ayrton Senna; position chart for all 76 laps.
+- 1996 Spanish Grand Prix — Michael Schumacher; recorded lap times.
+- 2000 Japanese Grand Prix — Michael Schumacher; recorded lap times.
+- 2008 Brazilian Grand Prix — Felipe Massa and Lewis Hamilton; recorded lap times.
+- 2011 Canadian Grand Prix — Jenson Button; recorded lap times and pit-stop records.
+- 2021 Abu Dhabi Grand Prix — Max Verstappen and Lewis Hamilton; recorded lap times and pit-stop records.
+
+Use the new race picker group, press Play, or scrub through the grid, individual completed laps and final classification. Playback speed is expressed in seconds per lap (2 by default), not real-time speed, and the broadcast delay does not apply to these lap-index replays. The displayed order is the recorded crossing order for that lap number, which may omit drivers who had fewer laps completed; the full published classification becomes available on the result step. Gaps are derived from cumulative recorded lap times at the same lap number when complete. Donington has intermediate positions only, with final result gaps where published. Final classifications are from Jolpica.
+
+No fabricated flag status, tyre compound, weather, GPS, or race-control information is shown. These sources do not provide a complete modern replay feed. Pit-stop data is included for 2011 and 2021 only. The new LED archive board and Following page omit unavailable pages. Team colours are representative display colours, not exact historical liveries. The ordinary OpenF1 replay, Auto / Live, season pages and iPhone settings remain unchanged. Auto's Test drive continues to use a modern recorded timing session.
+
+Sources: Jolpica F1 API (https://api.jolpi.ca/ergast/f1/; https://github.com/jolpica/jolpica-f1), and the factual 1993 lap-order records at https://www.statsf1.com/en/1993/europe/tour-par-tour.aspx. Official Donington result cross-check: https://www.formula1.com/en/results/1993/races/592/europe/race-result. The compact normalized archives are bundled for personal offline replay. The converter is in tools/prepare_classics.py.
+
+Upgrade by extracting the ZIP and replacing the project files, keeping the data directories intact. No changes to the hardware build plan.
 
 ## v1.8.0 — everyday shelf display
 

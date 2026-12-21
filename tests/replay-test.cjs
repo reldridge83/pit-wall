@@ -113,7 +113,7 @@ const evaluate=s=>vm.runInContext(s,context);
  await evaluate('changeMode("race")');
  evaluate('defaults.displayStyle="classic";settings.displayStyle="classic";toggleDisplay();run.race.t=0;settings.displayAuto=true;renderReplay()');
 
- assert.match(el('main').innerHTML,/British Grand Prix/);assert.equal(evaluate('data.race.totalLaps'),52);assert.equal(evaluate('raceCatalog().filter(x=>x.year===2026).length'),23);assert.equal(evaluate('raceCatalog().length'),30);assert.deepEqual(JSON.parse(evaluate('JSON.stringify(raceCatalog())')),JSON.parse(readFileSync(path.join(root,'data/archive.json'),'utf8')).races);assert.equal(archiveRequests.length,0);assert.equal((el('main').innerHTML.match(/<option value="\d+"[^>]*>\d{4} · /g)||[]).length,30);assert.doesNotMatch(el('main').innerHTML,/Archive list unavailable/);assert.match(el('main').innerHTML,/Historical race|2026 season/);assert.equal((el('board').innerHTML.match(/<tr class=/g)||[]).length,20);assert.match(el('leaderNote').textContent,/scroll for full field/);el('board').scrollTop=180;evaluate('renderReplay()');assert.equal(el('board').scrollTop,180);
+ assert.match(el('main').innerHTML,/British Grand Prix/);assert.equal(evaluate('data.race.totalLaps'),52);assert.equal(evaluate('raceCatalog().filter(x=>x.year===2026).length'),23);assert.equal(evaluate('raceCatalog().length'),36);assert.deepEqual(JSON.parse(evaluate('JSON.stringify(raceCatalog())')),JSON.parse(readFileSync(path.join(root,'data/archive.json'),'utf8')).races);assert.equal(archiveRequests.length,0);assert.equal((el('main').innerHTML.match(/<option value="\d+"[^>]*>\d{4} · /g)||[]).length,36);assert.doesNotMatch(el('main').innerHTML,/Archive list unavailable/);assert.match(el('main').innerHTML,/Historical race|2026 season/);assert.equal((el('board').innerHTML.match(/<tr class=/g)||[]).length,20);assert.match(el('leaderNote').textContent,/scroll for full field/);el('board').scrollTop=180;evaluate('renderReplay()');assert.equal(el('board').scrollTop,180);
  assert.equal(evaluate('raceRows(data.race,2400).rows.length'),20);
  assert.ok(evaluate('raceRows(data.race,2400).lap')>1);
  evaluate('run.race.t=2400;renderReplay()');assert.match(el('board').innerHTML,/PIA/);assert.match(el('side').innerHTML,/McLaren/);
@@ -247,6 +247,24 @@ const evaluate=s=>vm.runInContext(s,context);
 
  evaluate('settings.raceAlerts=true;settings.displayStyle="classic";displayPage="leaderboard";refreshDisplayAppearance();renderAuto()');assert.match(el('autoStage').innerHTML,/display-leader-grid|display-team-view/);
  evaluate('stopDemo()');await new Promise(r=>setImmediate(r));
+ // v1.8.1: six bundled classics, lap-index replay, no fabricated flags or telemetry.
+ for(const [id,winner,laps] of [[199303,'SEN',76],[199607,'MSC',65],[200016,'MSC',53],[200818,'MAS',71],[201107,'BUT',70],[202122,'VER',58]]){
+  evaluate('settings.display=false;settings.raceId='+id+';delete data.race;run.race={t:0,playing:false,speed:20};settings.followMode="favourite";settings.team="McLaren";settings.delay=60;settings.displayStyle="led"');await evaluate('changeMode("race")');
+  assert.equal(evaluate('data.race.lapArchive'),true);assert.equal(evaluate('data.race.totalLaps'),laps);assert.equal(evaluate('replayMax(data.race)'),laps+1);
+  assert.match(el('main').innerHTML,/Historic legends/);assert.equal(el('elapsed').textContent,'GRID');assert.equal(el('flag').textContent,'LAP ARCHIVE');assert.equal(el('speed').value,'2');
+  el('skipForward').onclick();assert.equal(el('elapsed').textContent,'LAP 1');assert.equal(evaluate('run.race.t'),1);
+  if(id===199303){assert.equal(evaluate('classicRows(data.race,0).rows[0].code'),'PRO');assert.equal(evaluate('classicRows(data.race,1).rows[0].code'),'SEN');assert.equal(evaluate('classicRows(data.race,1).rows[0].gap'),null);assert.equal(evaluate('classicRows(data.race,1).fastest'),null);}
+  if(id===200818)assert.equal(evaluate('classicRows(data.race,72).rows.find(x=>x.code==="HAM").position'),5);
+  if(id===201107)assert.equal(evaluate('classicRows(data.race,70).rows[0].pit'),6);
+  if(id===202122){assert.equal(evaluate('classicRows(data.race,57).rows[0].code'),'HAM');assert.equal(evaluate('classicRows(data.race,58).rows[0].code'),'VER');}
+  evaluate('run.race.t=data.race.duration;renderReplay()');assert.equal(evaluate('classicRows(data.race,data.race.duration).rows[0].code'),winner);assert.equal(el('elapsed').textContent,'RESULT');assert.match(el('leaderTitle').textContent,/Final classification/);
+  evaluate('run.race.t=1;toggleDisplay()');assert.match(el('ledCanvas')['aria-label'],/LAPS.*LAP 1.*NO FLAG FEED/);assert.doesNotMatch(el('ledCanvas')['aria-label'],/GREEN|SAFETY CAR|VSC/);assert.equal(evaluate('displayPages().join(",")'),'leaderboard,team');
+  evaluate('advanceDisplay(1);renderDisplay()');assert.match(el('ledCanvas')['aria-label'],/LAPS/);
+  evaluate('toggleDisplay()');
+ }
+ evaluate('settings.raceId=199303;settings.display=false;settings.delay=0');await evaluate('changeMode("auto")');await evaluate('startDemo()');assert.equal(evaluate('autoState.demo.d.sessionKey'),9947);evaluate('stopDemo()');
+ evaluate('settings.raceId=9947;settings.display=false;settings.delay=0');await evaluate('changeMode("race")');assert.equal(evaluate('!!data.race.lapArchive'),false);
+ console.log('PASS: historical legends, authentic lap 1 / final results and 2021 lead switch, pit count, native LED and no unsupported panels, lap seek and speed, standard Auto test drive retained.');
  assert.equal(archiveRequests.length,0);console.log('PASS: v1.3.4 dedicated Display three-panel sidebar, penalties, Follow selection and focus rotation; shared Dashboard state and Auto demo.');console.log('PASS: v1.3.3 dashboard follow control, favourite/team/drivers, duplicate validation, persistence, unavailable drivers, row highlights and Auto demo.');console.log('PASS: v1.3.2 three-panel dashboard order for replay, qualifying, no favourite team and Auto demo.');console.log('PASS: v1.3.1 archive selector and Auto mode work even when archive.json returns 404; embedded catalogue matches source manifest.');
  console.log('PASS: v1.3 30-race archive, 22-driver dashboard, scrolling retained during replay and Auto updates, dynamic titles, selected-race demo, offline Silverstone and São Paulo, fixed five-row Display.');
  console.log('PASS: v1.0 replay regression; dedicated race/qual/season screens, rotation, switching without losing replay position, row settings, recorded flag/position alerts, night scheduling; sustained status colours on both layouts and neutral on session change; Auto mode, demo, and live broadcast-delay/stale-state handling.');

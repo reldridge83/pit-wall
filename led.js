@@ -179,7 +179,32 @@ function controlCompact(b,m){
  b.text(69,47,header,C.yellow,1,58);
  plan.compact[index].forEach((line,i)=>b.text(69,53+i*6,line,C.white,1,58));
 }
+function renderClassicBoard(b,m){
+ const rows=m.rows||[],limit=[5,8,10].includes(m.limit)?m.limit:5,c=m.lapArchive;
+ if(limit===10){b.text(0,0,'LAPS',C.muted,1,24);b.text(26,0,m.readout,C.white,1,40);b.text(69,0,m.title,C.white,1,59)}
+ else{header(b,m,m.title);b.text(1,9,m.readout,C.muted,1,65)}
+ b.rect(66,limit===10?5:8,1,59,C.line);
+ const y0=limit===10?5:16,dy=limit===10?6:Math.floor((64-y0)/limit);
+ rows.slice(0,limit).forEach((x,i)=>{
+  const y=y0+i*dy;
+  if(x.followed)b.rect(0,y,1,5,C.orange);
+  b.text(2,y,x.position!=null?String(x.position):'-',C.white,1,9,'right');
+  b.text(13,y,x.code,colour(x.color),1,16);
+  b.text(30,y,c.grid?(x.position===1?'POLE':'-'):val(x),C.white,1,35,'right');
+ });
+ b.text(69,9,m.followTitle||'FOLLOWING',C.orange,1,58);
+ (m.follow||[]).slice(0,2).forEach((x,i)=>{const y=15+i*6;b.text(69,y,x.code,colour(x.color),1,16);b.text(86,y,pos(x),C.white,1,15);b.text(103,y,c.grid?'-':x.shortValue??val(x),C.white,1,24,'right')});
+ b.rect(68,27,60,1,C.line);
+ b.text(69,29,c.timed?'BEST LAP':'POSITIONS ONLY',C.blue,1,58);
+ if(c.timed&&m.fastest){b.text(69,36,m.fastest.code,C.purple,1,16);b.text(86,36,m.fastest.value,C.white,1,41,'right')}
+ else if(!c.timed)b.text(69,36,'NO LAP TIMES',C.muted,1,58);
+ b.rect(68,44,60,1,C.line);
+ b.text(69,46,'LAP ARCHIVE',C.orange,1,58);
+ b.text(69,52,'NO FLAG FEED',C.muted,1,58);
+ b.text(69,58,c.pitAvailable?'PITS RECORDED':'NO PIT DATA',C.muted,1,58);
+}
 function renderBoard(b,m){
+ if(m.lapArchive){renderClassicBoard(b,m);return}
  const rows=m.rows||[],limit=[5,8,10].includes(m.limit)?m.limit:5;
  if(limit===10){
   // Ten 5-pixel rows plus 1-pixel row gaps occupy 59 of the 64 rows.
@@ -221,7 +246,7 @@ function follow(b,m){
  header(b,m,m.followTitle||'FOLLOWING');
  const rows=m.follow||[];if(!rows.length){b.big(0,24,'NO TIMING',C.muted,128,2);return}
  const w=rows.length>1?63:128;
- rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,10,x.code,tc,w,3);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,'PIT STOPS '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
+ rows.slice(0,2).forEach((x,i)=>{const x0=i*64,tc=colour(x.color);if(i)b.rect(63,10,1,50,C.line);b.big(x0,10,x.code,tc,w,3);b.big(x0,25,pos(x),C.white,w,4);b.big(x0,47,m.lapArchive?.grid?(x.position===1?'POLE':'-'):val(x),C.white,w,2);if(!x.unavailable&&!m.qual)b.text(x0,59,'PIT STOPS '+(x.pit??'-'),C.muted,1,w,'center');else b.text(x0,59,x.unavailable?'NO TIMING':'BEST LAP',C.muted,1,w,'center')});
 }
 // Shared strategy readout: use the existing timing stint and lap data.
 // The age includes the current lap, consistent with the dashboard.

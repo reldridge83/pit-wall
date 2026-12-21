@@ -44,7 +44,7 @@ function keep(id,d){memory.set(id,d);if(memory.size>4)memory.delete(memory.keys(
 async function load(meta,{signal,progress}={}){
  if(!meta||!Number.isInteger(meta.id))throw Error('Select an available historical race.');const id=meta.id;abort(signal);
  if(memory.has(id))return memory.get(id);
- if(meta.file){progress?.('Loading bundled replay…');const r=await root.fetch(meta.file,{signal});if(!r.ok)throw Error('Bundled race file unavailable ('+r.status+').');const d=await r.json();abort(signal);if(d.sessionKey!==id||!d.drivers?.length||!d.duration)throw Error('Incorrect bundled replay file. Check the GitHub data folder.');return keep(id,{...d,meta})}
+ if(meta.file){progress?.('Loading bundled replay…');const r=await root.fetch(meta.file,{signal});if(!r.ok)throw Error('Bundled race file unavailable ('+r.status+').');const d=await r.json();abort(signal);if(d.sessionKey!==id||!d.drivers?.length||!d.duration||meta.lapArchive&&(!d.lapArchive||d.lapRows?.length!==d.totalLaps+1||d.duration!==d.totalLaps+1))throw Error('Incorrect bundled replay file. Check the GitHub data folder.');return keep(id,{...d,meta})}
  const saved=await stored(id);abort(signal);if(saved?.sessionKey===id)return keep(id,{...saved,meta});
  progress?.('Downloading recorded timing from OpenF1…');
  const raw={};let completed=0,index=0,failed=false;async function worker(){while(index<endpoints.length&&!failed){abort(signal);const e=endpoints[index++];try{raw[e]=await request(meta,e,signal,progress);progress?.('Downloading '+(++completed)+' / '+endpoints.length+' timing datasets…')}catch(err){failed=true;throw err}}}

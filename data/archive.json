@@ -273,6 +273,78 @@
       "country": "United Arab Emirates",
       "date": "2025-12-07T13:00:00+00:00",
       "group": "Selected classics"
+    },
+    {
+      "id": 199303,
+      "year": 1993,
+      "title": "European Grand Prix",
+      "circuit": "Donington Park",
+      "country": "United Kingdom",
+      "date": "1993-04-11",
+      "group": "Historic legends",
+      "file": "data/replays/classic-1993-3.json",
+      "lapArchive": true,
+      "timed": false
+    },
+    {
+      "id": 199607,
+      "year": 1996,
+      "title": "Spanish Grand Prix",
+      "circuit": "Catalunya",
+      "country": "Spain",
+      "date": "1996-06-02",
+      "group": "Historic legends",
+      "file": "data/replays/classic-1996-7.json",
+      "lapArchive": true,
+      "timed": true
+    },
+    {
+      "id": 200016,
+      "year": 2000,
+      "title": "Japanese Grand Prix",
+      "circuit": "Suzuka",
+      "country": "Japan",
+      "date": "2000-10-08",
+      "group": "Historic legends",
+      "file": "data/replays/classic-2000-16.json",
+      "lapArchive": true,
+      "timed": true
+    },
+    {
+      "id": 200818,
+      "year": 2008,
+      "title": "Brazilian Grand Prix",
+      "circuit": "Interlagos",
+      "country": "Brazil",
+      "date": "2008-11-02T17:00:00Z",
+      "group": "Historic legends",
+      "file": "data/replays/classic-2008-18.json",
+      "lapArchive": true,
+      "timed": true
+    },
+    {
+      "id": 201107,
+      "year": 2011,
+      "title": "Canadian Grand Prix",
+      "circuit": "Montreal",
+      "country": "Canada",
+      "date": "2011-06-12T17:00:00Z",
+      "group": "Historic legends",
+      "file": "data/replays/classic-2011-7.json",
+      "lapArchive": true,
+      "timed": true
+    },
+    {
+      "id": 202122,
+      "year": 2021,
+      "title": "Abu Dhabi Grand Prix",
+      "circuit": "Yas Marina",
+      "country": "United Arab Emirates",
+      "date": "2021-12-12T13:00:00Z",
+      "group": "Historic legends",
+      "file": "data/replays/classic-2021-22.json",
+      "lapArchive": true,
+      "timed": true
     }
   ]
 }
