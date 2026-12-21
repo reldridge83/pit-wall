@@ -75,7 +75,9 @@ function statusBox(b,m){
 const pos=x=>x.position&&x.position<99?'P'+x.position:'-';
 const val=x=>x.value??'-';
 const temp=x=>typeof x==='number'&&Number.isFinite(x)?Math.round(x)+'°C':'--';
-const conditions=w=>w?.[3]==null?'RAIN UNKNOWN':w[3]?'RAIN':'NO RAIN';
+// Rainfall is a reported binary observation, not a measurement of track wetness.
+const conditionLabel=w=>[1,true,'1'].includes(w?.[3])?'RAIN':[0,false,'0'].includes(w?.[3])?'DRY':'UNKNOWN';
+const conditionColour=label=>label==='RAIN'?C.blue:label==='DRY'?C.white:C.muted;
 function header(b,m,title,showFlag=false){
  const tag=m.stale?'STALE':m.source||'REPLAY',hasFlag=showFlag&&(m.flag||m.stale||m.waiting);
  b.text(1,1,tag,m.stale?C.yellow:C.muted,1,31);
@@ -188,7 +190,10 @@ function renderBoard(b,m){
  b.text(69,28,'CONDITIONS',C.blue,1,58);
  b.text(69,34,'AIR '+temp(m.weather?.[1]),C.white,1,58);
  b.text(69,40,'TRK '+temp(m.weather?.[2]),C.white,1,36);
- b.text(107,40,m.weather?.[3]==null?'?':m.weather[3]?'RAIN':'NO RN',m.weather?.[3]?C.blue:C.muted,1,21,'right');
+ // Use the conventional 5×7 font in the spare space alongside track
+ // temperature. Four letters fit in 23 pixels without touching either divider.
+ const condition=conditionLabel(m.weather);
+ b.big(105,38,condition==='UNKNOWN'?'N/A':condition,conditionColour(condition),23,1,'right');
 
  b.rect(68,46,60,1,C.line);
  controlCompact(b,m);
@@ -203,7 +208,8 @@ function weather(b,m){
  header(b,m,'CONDITIONS');
  b.text(0,12,'AIR TEMP',C.blue,1,63,'center');b.text(64,12,'TRACK TEMP',C.orange,1,64,'center');b.rect(63,10,1,32,C.line);
  b.big(0,22,temp(m.weather?.[1]),C.white,63,3);b.big(64,22,temp(m.weather?.[2]),C.white,64,3);
- b.rect(10,42,108,1,C.line);b.big(0,48,conditions(m.weather),m.weather?.[3]?C.blue:C.white,128,2);
+ const condition=conditionLabel(m.weather);
+ b.rect(10,42,108,1,C.line);b.big(0,48,condition==='UNKNOWN'?'NO DATA':condition,conditionColour(condition),128,2);
 }
 function control(b,m){
  header(b,m,'RACE CONTROL');
@@ -256,5 +262,5 @@ function draw(canvas,buffer){
   ctx.beginPath();ctx.arc(x*pitch+3,y*pitch+3,on?2.35:1.45,0,Math.PI*2);ctx.fill();
  }
 }
-root.PitWallLED={W,H,C,frame,draw,clean,wrap,controlEvents,controlPlan};
+root.PitWallLED={W,H,C,frame,draw,clean,wrap,controlEvents,controlPlan,conditionLabel};
 })(globalThis);

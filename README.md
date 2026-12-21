@@ -1,6 +1,11 @@
-# Pit Wall v1.4.3
+# Pit Wall v1.4.4
 
 Independent personal F1 timing display. Three bundled historical races, 2025 British qualifying and the saved calendar work offline after initial installation. Other recorded races are downloaded on demand and cached locally when browser storage is available. The new **Auto / Live** mode is designed for optional paid OpenF1 live data.
+
+## v1.4.4 — clearer conditions
+- The small leaderboard weather status now reads **DRY** or **RAIN** in the more conventional 5 × 7 font, with white for dry and blue for rain. It fits in the existing conditions panel, alongside the temperatures. No data is shown as N/A, not falsely as dry.
+- The separate Conditions screen and detailed Display / Dashboard use the same simple labels. Dry means no rainfall reported; it does not assert that the track surface has dried. The feed provides rainfall, not measured surface wetness.
+- **Upgrade from v1.4.3:** extract and replace **led.js, app.js, index.html, sw.js and README.md**. Commit, allow Vercel to redeploy and hard-refresh. The dashboard footer should show **v1.4.4**.
 
 ## v1.4.3 — conventional LED typography
 - Large positions, driver initials, timing gaps, temperatures, countdowns and alert headlines use an independent, original 5 × 7 pixel typeface. The P has a full rounded bowl, the 2 has a diagonal stroke, numerals use conventional outlines, and the large degree sign is a small hollow ring.

@@ -165,9 +165,13 @@ function timingSummaryPanel(rows,qual,fastest,fastestTitle='Fastest completed la
 function bindFollowPicker(restoreFocus=false){
  const picker=$('followPicker');if(picker){picker.onclick=openFollowDialog;if(restoreFocus)picker.focus?.({preventScroll:true})}
 }
+function weatherLabel(w){
+ const condition=PitWallLED.conditionLabel(w);
+ return condition==='RAIN'?'Rain':condition==='DRY'?'Dry':'Unknown';
+}
 function weatherPanel(w,helper){
  const metric=(label,value,small=false)=>'<div class="metric"><div class="label">'+label+'</div><div class="value '+(small?'small':'')+'">'+esc(value)+'</div></div>';
- return panel('Track conditions',helper,'<div class="track-content">'+metric('Air',w&&finite(w[1])?Math.round(w[1])+'°C':'—')+metric('Track',w&&finite(w[2])?Math.round(w[2])+'°C':'—')+metric('Conditions',w&&w[3]!=null?(w[3]?'Rain':'No rain'):'—',true)+'</div>','weather-panel');
+ return panel('Track conditions',helper,'<div class="track-content">'+metric('Air',w&&finite(w[1])?Math.round(w[1])+'°C':'—')+metric('Track',w&&finite(w[2])?Math.round(w[2])+'°C':'—')+metric('Conditions',weatherLabel(w),true)+'</div>','weather-panel');
 }
 function renderReplay(){
  if(settings.display){renderDisplay();return}
@@ -315,7 +319,7 @@ function compactFollowLine(x,qual){
  return '<div class="display-follow-line"><span class="display-follow-code" style="--team:'+teamColor(x.color)+'">'+esc(x.code)+'</span><b>'+(position==='—'?'—':'P'+position)+'</b><span class="display-follow-value">'+esc(value)+'</span></div>';
 }
 function displaySidePanels(rows,qual,d,t,fastest){
- const w=last(d.weather,t),temperature=i=>w&&finite(w[i])?Math.round(w[i])+'°C':'—',condition=w&&w[3]!=null?(w[3]?'Rain':'No rain'):'—';
+ const w=last(d.weather,t),temperature=i=>w&&finite(w[i])?Math.round(w[i])+'°C':'—',condition=weatherLabel(w);
  const f=followingEntries(rows),fastestCode=fastest?.code||'—';
  const heading=(title,extra='')=>'<div class="display-side-heading"><span class="display-side-title">'+esc(title)+'</span>'+extra+'</div>';
  const focus=hasFollowFocus()?(f.length?'<div class="display-follow-lines">'+f.map(x=>compactFollowLine(x,qual)).join('')+'</div>':'<div class="display-side-empty">No timing in this phase</div>'):'';

@@ -10,6 +10,9 @@ fetch:async url=>{if(url.includes('archive.json')){archiveRequests.push(url);ret
 const evaluate=s=>vm.runInContext(s,context);
 (async()=>{
  evaluate(readFileSync(path.join(root,'archive.js'),'utf8'));evaluate(readFileSync(path.join(root,'led.js'),'utf8'));evaluate(readFileSync(path.join(root,'app.js'),'utf8'));await new Promise(r=>setImmediate(r));
+ assert.equal(evaluate('weatherLabel([0,19,25,0])'),'Dry');
+ assert.equal(evaluate('weatherLabel([0,19,25,1])'),'Rain');
+ assert.equal(evaluate('weatherLabel(null)'),'Unknown');
  await evaluate('changeMode("race")');
  // Default LED integration; preserve legacy display regression tests below.
  evaluate('settings.displayAuto=false;run.race.t=2400;toggleDisplay()');assert.match(el('displayStage').innerHTML,/id="ledCanvas"/);assert.match(el('ledCanvas')['aria-label'],/REPLAY.*SILVERSTONE.*LAP/);assert.match(el('ledCanvas')['aria-label'],/CONDITIONS.*CONTROL/);
